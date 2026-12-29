@@ -615,9 +615,9 @@ APPS_SCRIPT_URL = st.secrets.get("APPS_SCRIPT_URL", "").strip()
 OWNER_PIN = str(st.secrets.get("OWNER_PIN", "1111")).strip()
 DOCTOR_PIN = str(st.secrets.get("DOCTOR_PIN", OWNER_PIN)).strip()
 
-PHARMACY_STAFF = ["రవి", "Kotesh"]
+PHARMACY_STAFF = ["RAVI", "Kotesh"]
 PHARMACY_PINS = {
-    "రవి": str(st.secrets.get("RAVI_PIN", "2222")).strip(),
+    "ravi": str(st.secrets.get("RAVI_PIN", "2222")).strip(),
     "kotesh": str(st.secrets.get("KOTESH_PIN", "3333")).strip(),
 }
 _secret_pins = st.secrets.get("STAFF_PINS", {})
@@ -724,7 +724,12 @@ def render_medicine_manager():
         st.caption(f"Total: {len(meds)} medicines.")
         pick = st.selectbox("Search / select medicine", ["➕ Add new medicine"] + meds, key="med_pick")
         is_new = pick.startswith("➕")
-        type0, name0 = ("Tab", "") if is_new else pick.split(", ", 1)
+        if is_new:
+            type0, name0 = "Tab", ""
+        else:
+            parts = pick.split(", ", 1)
+            type0 = parts[0] if parts[0] in types else "Tab"
+            name0 = parts[1] if len(parts) > 1 else parts[0]
         c1, c2 = st.columns([1, 3])
         m_type = c1.selectbox("Type", types, index=types.index(type0) if type0 in types else 0, key=f"med_type_{pick}")
         name = c2.text_input("Medicine name", value=name0, key=f"med_name_{pick}").strip()
@@ -734,23 +739,28 @@ def render_medicine_manager():
         if not (save or remove):
             return
         new_med = f"{m_type}, {name}"
-        if save and (not name or (new_med != pick and new_med.casefold() in [m.casefold() for m in meds])):
+        if save and (not name or (new_med.casefold() != pick.casefold() and new_med.casefold() in [m.casefold() for m in meds])):
             st.warning("Enter a medicine name that is not already in the list.")
             return
-        res = post_backend({
-            "action": "catalog_change",
-            "remove": None if is_new or (save and new_med == pick) else pick,
-            "add": new_med if save else None,
-        })
-        changes = list(st.session_state.get("catalog_changes") or [])
-        if res.get("status") == "success" and "catalog_changes" in res:
-            changes = res["catalog_changes"]
-        else:
-            if not is_new and (remove or new_med != pick):
+        changes = [dict(c) for c in (st.session_state.get("catalog_changes") or [])]
+        if not is_new:
+            changes = [c for c in changes if str(c.get("medicine", "")).casefold() != pick.casefold()]
+            if remove or (save and new_med.casefold() != pick.casefold()):
                 changes.append({"medicine": pick, "status": "REMOVED"})
-            if save:
-                changes.append({"medicine": new_med, "status": "ACTIVE"})
+        if save:
+            changes = [c for c in changes if str(c.get("medicine", "")).casefold() != new_med.casefold()]
+            changes.append({"medicine": new_med, "status": "ACTIVE"})
         st.session_state["catalog_changes"] = changes
+        hub = _get_hub()
+        if isinstance(hub.get("data"), dict):
+            hub["data"]["catalog_changes"] = changes
+        post_backend({
+            "action": "catalog_change",
+            "remove": None if is_new else pick,
+            "add": new_med if save else None,
+            "medicine": new_med if save else pick,
+            "status": "ACTIVE" if save else "REMOVED",
+        })
         st.session_state["_catalog_msg"] = f"✅ {'Saved: ' + new_med if save else 'Removed: ' + pick}"
         st.rerun()
 
@@ -868,14 +878,7 @@ def render_letterhead_prescription_print(rx: dict):
     <meta charset="utf-8">
     <style>
         body {{ font-family: Arial, sans-serif; margin: 0; padding: 10px; color: #000000; background: #ffffff; }}
-        .sheet-wrap {{ max-width: 820px; margin: auto; color: #000000; padding-top: 38mm; }}
-        .clinic-hdr {{
-            display: flex; align-items: center; gap: 12px;
-            border-bottom: 2px solid #0f766e; padding-bottom: 8px; margin-bottom: 8px;
-        }}
-        .clinic-title {{ font-size: 19px; font-weight: 800; color: #0f766e; margin: 0; }}
-        .clinic-addr {{ font-size: 12px; color: #334155; margin: 2px 0 0 0; }}
-        .clinic-doc {{ font-size: 12.5px; font-weight: 700; color: #0f172a; margin: 2px 0 0 0; }}
+        .sheet-wrap {{ max-width: 820px; margin: auto; color: #000000; padding-top: 65mm; padding-bottom: 30mm; }}
         .meta {{
             display: flex; justify-content: space-between; font-size: 13px;
             padding: 7px 10px; border: 1.5px solid #000000; border-radius: 6px;
@@ -909,7 +912,7 @@ def render_letterhead_prescription_print(rx: dict):
             border-top: 1.2px solid #000000; padding-top: 5px; min-width: 210px;
             text-align: center; font-size: 13.5px; font-weight: 800;
         }}
-        @page {{ size: A4; margin: 28mm 12mm 14mm 12mm; }}
+        @page {{ size: A4; margin: 0; }}
         @media print {{
             .no-print {{ display: none !important; }}
             body {{ padding: 0; }}
@@ -922,14 +925,7 @@ def render_letterhead_prescription_print(rx: dict):
             <button class="print-btn" onclick="window.print()">🖨️ Print Prescription</button>
         </div>
         <div class="sheet-wrap">
-            <div class="clinic-hdr">
-                {print_logo}
-                <div>
-                    <div class="clinic-title">{html.escape(CLINIC_NAME)}</div>
-                    <div class="clinic-addr">{html.escape(CLINIC_ADDRESS)}</div>
-                    <div class="clinic-doc">Consultant: {doc_disp}</div>
-                </div>
-            </div>
+
             <div class="meta">
                 <div><strong>Patient:</strong> {p_name} &nbsp;|&nbsp; <strong>Age/Sex:</strong> {p_age} / {p_gender}</div>
                 <div><strong>Token:</strong> #{p_token} &nbsp;|&nbsp; <strong>Date:</strong> {disp_date} &nbsp;|&nbsp; <strong>Time:</strong> {disp_time}</div>
@@ -1117,7 +1113,9 @@ if is_doctor_desk:
                 .pill.selected{{background:#0f766e;border-color:#0f766e;color:#fff;}}
                 .rx-line-row{{display:flex;align-items:center;gap:6px;padding:5px 7px;margin-bottom:5px;border-bottom:1px solid #64748b;border-radius:7px;}}
                 .rx-line-row.active-line{{background:#e6f4f1;border-bottom:1.5px solid #14b8a6;}}
-                .med-inp{{flex:1;min-width:140px;background:transparent;border:none;border-bottom:1px dashed #64748b;font-size:14px;font-weight:700;padding:3px 5px;outline:none;}}
+                .med-inp{{flex:1;min-width:140px;background:transparent;border:none;border-bottom:1px dashed #94a3b8;font-size:14px;font-weight:700;padding:3px 5px;outline:none;color:#0f172a;}}
+                .med-inp::placeholder{{color:#cbd5e1;font-weight:400;opacity:1;}}
+                input::placeholder, textarea::placeholder{{color:#cbd5e1 !important;opacity:1 !important;font-weight:400 !important;}}
                 .badge{{background:#f1f5f9;border:1px solid #94a3b8;font-size:11.5px;font-weight:700;padding:3px 7px;border-radius:6px;}}
                 .days-inp{{width:52px;background:#f1f5f9;border:1px solid #94a3b8;font-size:11.5px;font-weight:700;padding:3px 4px;border-radius:6px;text-align:center;}}
                 .add-btn{{margin-top:6px;background:#f0fdfa;border:1px dashed #0f766e;color:#0f766e;font-size:12.5px;font-weight:800;padding:5px 12px;border-radius:8px;cursor:pointer;}}
@@ -1202,7 +1200,7 @@ if is_doctor_desk:
                         const num = document.createElement("span"); num.textContent = (idx+1)+"."; num.style.cssText="font-weight:800;color:#0f766e;width:20px;";
                         const inp = document.createElement("input"); inp.className="med-inp"; inp.placeholder="Type Medicine / Inj Name..."; inp.value=line.name||"";
                         inp.onfocus = () => {{ activeIdx = idx; renderRadios(); }};
-                        inp.oninput = (e) => {{ line.name = e.target.value; syncParent(); }};
+                        inp.oninput = (e) => {{ line.name = e.target.value; state.lines[idx].name = e.target.value; syncParent(); }};
                         const dBadge = document.createElement("span"); dBadge.className="badge"; dBadge.textContent=[line.ml,line.dosage].filter(Boolean).join(" · ")||"Dosage";
                         const tBadge = document.createElement("span"); tBadge.className="badge"; tBadge.textContent=line.food||"Timing";
                         const cDays = document.createElement("input"); cDays.className="days-inp"; cDays.placeholder=(state.days||5)+"d"; cDays.value=line.custom_days||"";
@@ -1345,19 +1343,46 @@ if is_doctor_desk:
     if st.session_state.get("doc_print_preview"):
         render_letterhead_prescription_print(st.session_state["doc_print_preview"])
 
-    today_rx = [r for r in st.session_state["clinic_rx_list"] if normalize_iso_date(r.get("date", "")) == today_s]
-    if today_rx:
-        st.markdown(f"#### Today's Prescriptions ({len(today_rx)})")
-        rows = [{
-            "Token": f"#{r.get('token_no', '')}",
-            "Patient": r.get("patient_name", ""),
-            "Age/Sex": f"{r.get('age', '')}/{r.get('gender', '')}",
-            "Doctor": r.get("doctor_name", DOCTOR_NAME),
-            "Diagnosis": r.get("diagnosis", "") or "—",
-            "Medicines": _format_rx_summary_text(r.get("medicines_json", [])),
-            "Status": r.get("status", ""),
-        } for r in reversed(today_rx)]
-        st.markdown(_build_table(["Token", "Patient", "Age/Sex", "Doctor", "Diagnosis", "Medicines", "Status"], rows), unsafe_allow_html=True)
+    cutoff_30 = (today_ist() - timedelta(days=30)).strftime("%Y-%m-%d")
+    month_rx = [r for r in st.session_state["clinic_rx_list"] if normalize_iso_date(r.get("date", "")) >= cutoff_30]
+    if month_rx:
+        st.markdown(f"#### Prescription History (Last 1 Month — {len(month_rx)})")
+        search_pt = st.text_input("Search patient in 1-month history", placeholder="Type patient name...", key="doc_hist_search").strip().lower()
+        filtered_rx = [r for r in month_rx if not search_pt or search_pt in str(r.get("patient_name", "")).lower()]
+        if filtered_rx:
+            edit_opts = [
+                f"{format_ddmmyyyy(r.get('date', ''))} | #{r.get('token_no', '')} — {r.get('patient_name', '')} ({r.get('status', '')})"
+                for r in reversed(filtered_rx)
+            ]
+            rev_rx = list(reversed(filtered_rx))
+            e_idx = st.selectbox("Select prescription to Edit / Reprint", range(len(edit_opts)), format_func=lambda i: edit_opts[i], key="doc_edit_pick")
+            target_rx = rev_rx[e_idx]
+            with st.expander("✏️ Edit Selected Prescription"):
+                ed_diag = st.text_area("Edit Diagnosis", value=str(target_rx.get("diagnosis", "")), key="ed_diag_val")
+                ed_comp = st.text_area("Edit Complaints", value=str(target_rx.get("complaints", "")), key="ed_comp_val")
+                ed_adv = st.text_area("Edit Advice", value=str(target_rx.get("advice_notes", "")), key="ed_adv_val")
+                ed_fee = st.number_input("Edit Dr Fees (₹)", min_value=0.0, step=50.0, value=float(target_rx.get("dr_fee", 250) or 250), key="ed_fee_val")
+                if st.button("💾 Save Prescription Changes", type="primary", key="ed_save_btn"):
+                    target_rx["diagnosis"] = ed_diag.strip()
+                    target_rx["complaints"] = ed_comp.strip()
+                    target_rx["advice_notes"] = ed_adv.strip()
+                    target_rx["dr_fee"] = float(ed_fee)
+                    target_rx["updated_at"] = now_ist_str()
+                    st.session_state["doc_print_preview"] = target_rx
+                    threading.Thread(target=post_backend, args=({"action": "update_prescription", **target_rx},), daemon=True).start()
+                    st.success(f"Updated prescription for {target_rx.get('patient_name', '')}.")
+                    st.rerun()
+
+            rows = [{
+                "Date": format_ddmmyyyy(r.get("date", "")),
+                "Token": f"#{r.get('token_no', '')}",
+                "Patient": r.get("patient_name", ""),
+                "Age/Sex": f"{r.get('age', '')}/{r.get('gender', '')}",
+                "Diagnosis": r.get("diagnosis", "") or "—",
+                "Medicines": _format_rx_summary_text(r.get("medicines_json", [])),
+                "Status": r.get("status", ""),
+            } for r in rev_rx]
+            st.markdown(_build_table(["Date", "Token", "Patient", "Age/Sex", "Diagnosis", "Medicines", "Status"], rows), unsafe_allow_html=True)
 
 # =============================================================================
 # SECTION 2: PHARMACY DESK (Login Names: రవి, Kotesh)
@@ -1394,15 +1419,30 @@ else:
             st.session_state["pharm_user"] = None
             st.rerun()
 
+    ph_view = st.radio("Pharmacy Queue View", ["⏳ Pending Prescriptions", "📜 1-Month Prescription History"], horizontal=True, key="ph_queue_mode")
     ready_rx = [r for r in rx_list if str(r.get("status", "")).strip() == "READY_FOR_PHARMACY"]
     selected_rx = None
-    if ready_rx:
-        opts = [f"Token #{r.get('token_no')} — {r.get('patient_name')} (Dr Fee: ₹{int(float(r.get('dr_fee', 0) or 0))})" for r in ready_rx]
-        sel_i = st.selectbox("Doctor Prescriptions Ready for Dispensing", range(len(opts)), format_func=lambda i: opts[i], key="ph_rx_pick")
-        selected_rx = ready_rx[sel_i]
-        render_letterhead_prescription_print(selected_rx)
+    if ph_view.startswith("⏳"):
+        if ready_rx:
+            opts = [f"Pending #{r.get('token_no')} — {r.get('patient_name')} (Dr Fee: ₹{int(float(r.get('dr_fee', 0) or 0))})" for r in ready_rx]
+            sel_i = st.selectbox("Pending Prescriptions", range(len(opts)), format_func=lambda i: opts[i], key="ph_rx_pick")
+            selected_rx = ready_rx[sel_i]
+            render_letterhead_prescription_print(selected_rx)
+        else:
+            st.info("No pending prescriptions in Pharmacy queue right now.")
     else:
-        st.info("No prescriptions waiting in Pharmacy queue right now.")
+        cutoff_30 = (today_ist() - timedelta(days=30)).strftime("%Y-%m-%d")
+        month_rx = [r for r in rx_list if normalize_iso_date(r.get("date", "")) >= cutoff_30]
+        q_pt = st.text_input("Search patient (Last 1 Month)", placeholder="Type patient name...", key="ph_hist_q").strip().lower()
+        matches = [r for r in month_rx if not q_pt or q_pt in str(r.get("patient_name", "")).lower()]
+        if matches:
+            m_opts = [f"{format_ddmmyyyy(r.get('date', ''))} | #{r.get('token_no')} — {r.get('patient_name')} ({r.get('status', '')})" for r in reversed(matches)]
+            rev_m = list(reversed(matches))
+            m_i = st.selectbox("Select Patient Prescription", range(len(m_opts)), format_func=lambda i: m_opts[i], key="ph_hist_pick")
+            selected_rx = rev_m[m_i]
+            render_letterhead_prescription_print(selected_rx)
+        else:
+            st.info("No prescriptions found in the last 1 month.")
 
     st.subheader("Dispense / Billing Entry")
     with st.form("pharm_bill_form", clear_on_submit=False):
