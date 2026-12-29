@@ -788,12 +788,20 @@ def _fmt_vital(val, unit: str) -> str:
 def _extract_rx_time(rx: dict) -> str:
     for fld in ("visit_time", "updated_at", "created_at"):
         raw = str(rx.get(fld, "") or "").strip()
-        if raw and ":" in raw:
-            t_part = raw.split(" ")[-1][:5]
+        if "T" in raw:
+            raw = raw.split("T", 1)[1]
+        if " " in raw:
+            raw = raw.split(" ", 1)[1]
+        raw = raw.replace("Z", "").strip()
+        if ":" in raw:
+            parts = raw.split(":")
             try:
-                return datetime.strptime(t_part, "%H:%M").strftime("%I:%M %p")
+                hh = int(parts[0])
+                mm = int(parts[1][:2])
+                if 0 <= hh <= 23 and 0 <= mm <= 59:
+                    return datetime(2000, 1, 1, hh, mm).strftime("%I:%M %p")
             except Exception:
-                return t_part
+                pass
     return datetime.now(IST).strftime("%I:%M %p")
 
 def render_letterhead_prescription_print(rx: dict):
@@ -860,7 +868,7 @@ def render_letterhead_prescription_print(rx: dict):
     <meta charset="utf-8">
     <style>
         body {{ font-family: Arial, sans-serif; margin: 0; padding: 10px; color: #000000; background: #ffffff; }}
-        .sheet-wrap {{ max-width: 820px; margin: auto; color: #000000; }}
+        .sheet-wrap {{ max-width: 820px; margin: auto; color: #000000; padding-top: 38mm; }}
         .clinic-hdr {{
             display: flex; align-items: center; gap: 12px;
             border-bottom: 2px solid #0f766e; padding-bottom: 8px; margin-bottom: 8px;
@@ -901,7 +909,7 @@ def render_letterhead_prescription_print(rx: dict):
             border-top: 1.2px solid #000000; padding-top: 5px; min-width: 210px;
             text-align: center; font-size: 13.5px; font-weight: 800;
         }}
-        @page {{ size: A4; margin: 12mm; }}
+        @page {{ size: A4; margin: 28mm 12mm 14mm 12mm; }}
         @media print {{
             .no-print {{ display: none !important; }}
             body {{ padding: 0; }}
@@ -971,17 +979,12 @@ def _build_table(headers: list, rows: list) -> str:
     return f"<div class='slgm-tbl-scroll'><table class='slgm-clean-table'><thead><tr>{th}</tr></thead><tbody>{''.join(trs)}</tbody></table></div>"
 
 # -----------------------------------------------------------------------------
-# 5. TWO-SECTION SWITCHER (DOCTOR DESK & PHARMACY DESK ONLY)
+# 5. STATION LOCK VIA URL (?station=pharmacy -> Pharmacy, default -> Doctor)
+#    NO cross-desk switcher buttons shown.
 # -----------------------------------------------------------------------------
 qp = st.query_params
-initial_desk = str(qp.get("desk", "")).strip().lower()
-if initial_desk not in ("doctor", "pharmacy"):
-    initial_desk = "doctor"
-
-DESKS = ["🩺 Doctor Desk", "💊 Pharmacy Desk"]
-default_idx = 0 if initial_desk == "doctor" else 1
-selected_desk = st.radio("Desk", DESKS, index=default_idx, horizontal=True, label_visibility="collapsed", key="clinic_desk_radio")
-is_doctor_desk = selected_desk.startswith("🩺")
+station_raw = str(qp.get("station", qp.get("desk", ""))).strip().lower()
+is_doctor_desk = station_raw not in ("pharmacy", "pharm", "counter")
 
 st.markdown(f"""
 <div class="top-banner">
@@ -1403,25 +1406,36 @@ else:
 
     st.subheader("Dispense / Billing Entry")
     with st.form("pharm_bill_form", clear_on_submit=False):
-        c1, c2, c3 = st.columns(3)
+        c1, c2 = st.columns(2)
         with c1:
             pt_nm = st.text_input("Patient Name*", value=str(selected_rx.get("patient_name", "")) if selected_rx else "")
         with c2:
-            dr_fee_val = st.number_input("Dr Fee Collected (₹)", min_value=0.0, step=50.0, value=float(selected_rx.get("dr_fee", 0) or 0) if selected_rx else 0.0)
+            doc_nm = st.text_input("Doctor Name", value=str(selected_rx.get("doctor_name", "")) if selected_rx else DOCTOR_NAME)
+        c3, c4 = st.columns(2)
         with c3:
-            med_amt_val = st.number_input("Medicine Sale (₹)", min_value=0.0, step=50.0, value=0.0)
-        pay_mode = st.selectbox("Payment Mode", ["Cash", "PhonePe / UPI", "Split"])
+            dr_fee_cash = st.number_input("Dr Fee Cash (₹)", min_value=0.0, step=50.0, value=float(selected_rx.get("dr_fee", 0) or 0) if selected_rx else 0.0)
+        with c4:
+            dr_fee_upi = st.number_input("Dr Fee PhonePe (₹)", min_value=0.0, step=50.0, value=0.0)
+        c5, c6 = st.columns(2)
+        with c5:
+            med_cash = st.number_input("Medicine Sale Cash (₹)", min_value=0.0, step=50.0, value=0.0)
+        with c6:
+            med_upi = st.number_input("Medicine Sale PhonePe (₹)", min_value=0.0, step=50.0, value=0.0)
         save_sale = st.form_submit_button("✅ Complete & Save Billing", type="primary", use_container_width=True)
 
     if save_sale:
         if not pt_nm.strip():
             st.warning("Enter Patient Name.")
         else:
+            dr_fee_val = dr_fee_cash + dr_fee_upi
+            med_amt_val = med_cash + med_upi
+            pay_mode = "Split" if (dr_fee_cash + med_cash > 0 and dr_fee_upi + med_upi > 0) else ("PhonePe / UPI" if (dr_fee_upi + med_upi > 0) else "Cash")
             entry = {
                 "entry_id": f"PH-{today_s.replace('-', '')}-{len(sales_list) + 1:02d}",
                 "date": today_s,
                 "staff_name": pharm_user,
                 "patient_name": pt_nm.strip(),
+                "doctor_name": doc_nm.strip() or DOCTOR_NAME,
                 "dr_fee": dr_fee_val,
                 "med_sale": med_amt_val,
                 "total": dr_fee_val + med_amt_val,
