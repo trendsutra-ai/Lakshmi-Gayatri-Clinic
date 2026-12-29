@@ -1242,8 +1242,7 @@ if is_doctor_desk:
         with right_adv:
             st.markdown('<div class="rx-vertical-split">', unsafe_allow_html=True)
             st.markdown("#### 📝 Advice")
-            advice_notes = st.text_area("Advice", height=220, placeholder="• CBC, RBS
-• Review after 5 days", key=f"d_adv_{rx_key}", label_visibility="collapsed")
+            advice_notes = st.text_area("Advice", height=220, placeholder="• CBC, RBS\n• Review after 5 days", key=f"d_adv_{rx_key}", label_visibility="collapsed")
             st.markdown('</div>', unsafe_allow_html=True)
 
         fc1, fc2, fc3 = st.columns([1.2, 1.5, 2.2])
