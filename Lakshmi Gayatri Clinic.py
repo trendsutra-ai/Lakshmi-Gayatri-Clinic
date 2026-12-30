@@ -489,9 +489,12 @@ def _build_letterhead_html(rx: dict, auto_print: bool = False, show_print_btn: b
     pulse_disp = html.escape(str(rx.get("pulse_spo2", "") or "-").strip() or "-")
     rbs_disp = html.escape(_fmt_vital(rx.get("rbs", ""), "mg/dL"))
 
-    diag_html = html.escape(str(rx.get("diagnosis", "") or "").strip()).replace("\\n", "<br>") or "&nbsp;"
-    comp_html = html.escape(str(rx.get("complaints", "") or "").strip()).replace("\\n", "<br>") or "&nbsp;"
-    advice_html = html.escape(str(rx.get("advice_notes", "") or "").strip()).replace("\\n", "<br>")
+    diag_html = html.escape(str(rx.get("diagnosis", "") or "").strip()).replace("
+", "<br>") or "&nbsp;"
+    comp_html = html.escape(str(rx.get("complaints", "") or "").strip()).replace("
+", "<br>") or "&nbsp;"
+    advice_html = html.escape(str(rx.get("advice_notes", "") or "").strip()).replace("
+", "<br>")
 
     btn_html = (
         '<div class="no-print" style="display:flex; justify-content:flex-end; margin-top:14px;">'
@@ -701,6 +704,16 @@ def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, si
                 setTimeout(function() {{ window.print(); }}, 80);
             }}
         }});
+        // Forward LG_RX_LIVE from sibling iframes if same-origin
+        try {{
+            window.parent.addEventListener("message", function(ev) {{
+                const d = ev && ev.data;
+                if (d && d.type === "LG_RX_LIVE" && d.payload) {{
+                    latestRxPayload = Object.assign({{}}, latestRxPayload, d.payload);
+                    updateLivePreview();
+                }}
+            }});
+        }} catch(e) {{}}
         setInterval(updateLivePreview, 120);
         updateLivePreview();
         if (latestRxPayload && latestRxPayload.auto_print) {{
@@ -925,7 +938,13 @@ if is_doctor_desk:
                 }}
                 function syncParent(){{
                     const payload = Object.assign({{}}, state, readFields());
-                    try{{ window.parent.postMessage({{type:"LG_RX_LIVE", payload:payload}}, "*"); }}catch(e){{}}
+                    try{{
+                        window.parent.postMessage({{type:"LG_RX_LIVE", payload:payload}}, "*");
+                        const frames = window.parent.frames || [];
+                        for (let i = 0; i < frames.length; i++) {{
+                            try {{ frames[i].postMessage({{type:"LG_RX_LIVE", payload:payload}}, "*"); }} catch(e2) {{}}
+                        }}
+                    }}catch(e){{}}
                     try{{
                         const inp = window.parent.document.querySelector('input[aria-label="RX_DATA_SYNC"]');
                         if(inp){{
@@ -1111,19 +1130,24 @@ if is_doctor_desk:
     with col_preview:
         with st.container(border=True):
             auto_pr = bool(st.session_state.pop("_auto_trigger_print", False))
+            _rx_parsed = {}
+            try:
+                _rx_parsed = json.loads(rx_json_raw or "{}")
+            except Exception:
+                _rx_parsed = {}
             live_seed = {
-                "days": 5,
-                "lines": [],
-                "patient_name": st.session_state.get(f"d_pt_{rx_key}", ""),
-                "age": st.session_state.get(f"d_age_{rx_key}", ""),
-                "gender": st.session_state.get(f"d_sex_{rx_key}", "Male"),
-                "bp": st.session_state.get(f"d_bp_{rx_key}", ""),
-                "temp": st.session_state.get(f"d_tmp_{rx_key}", ""),
-                "pulse_spo2": st.session_state.get(f"d_pls_{rx_key}", ""),
-                "rbs": st.session_state.get(f"d_rbs_{rx_key}", ""),
-                "diagnosis": st.session_state.get(f"d_diag_{rx_key}", ""),
-                "complaints": st.session_state.get(f"d_comp_{rx_key}", ""),
-                "advice_notes": st.session_state.get(f"d_adv_{rx_key}", ""),
+                "days": _rx_parsed.get("days", 5),
+                "lines": _rx_parsed.get("lines", []),
+                "patient_name": pt_name or st.session_state.get(f"d_pt_{rx_key}", ""),
+                "age": pt_age or st.session_state.get(f"d_age_{rx_key}", ""),
+                "gender": pt_gender or st.session_state.get(f"d_sex_{rx_key}", "Male"),
+                "bp": pt_bp or st.session_state.get(f"d_bp_{rx_key}", ""),
+                "temp": pt_temp or st.session_state.get(f"d_tmp_{rx_key}", ""),
+                "pulse_spo2": pt_pulse or st.session_state.get(f"d_pls_{rx_key}", ""),
+                "rbs": pt_rbs or st.session_state.get(f"d_rbs_{rx_key}", ""),
+                "diagnosis": pt_diag or st.session_state.get(f"d_diag_{rx_key}", ""),
+                "complaints": pt_comp or st.session_state.get(f"d_comp_{rx_key}", ""),
+                "advice_notes": advice_notes or st.session_state.get(f"d_adv_{rx_key}", ""),
                 "auto_print": auto_pr,
             }
             render_live_doctor_preview(
