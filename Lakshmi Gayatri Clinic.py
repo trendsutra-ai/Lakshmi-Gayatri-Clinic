@@ -19,7 +19,7 @@ _favicon_path = next(
     None,
 )
 st.set_page_config(
-    page_title="Lakshmi Gayatri Clinic v5.1",
+    page_title="Lakshmi Gayatri Clinic v5.2",
     page_icon=_favicon_path or "🏥",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -1187,12 +1187,56 @@ def sync_button(key: str):
         st.rerun()
 
 
-@st.cache_resource
-def _rx_editor():
-    folder = tempfile.mkdtemp(prefix="lg_rx_")
-    with open(os.path.join(folder, "index.html"), "w", encoding="utf-8") as f:
-        f.write(EDITOR_HTML)
-    return components.declare_component("lg_rx_editor", path=folder)
+def _render_rx_editor_inline(meds, token, date_str, time_str, sign, draft, form_id, print_job, error):
+    payload = {
+        "meds": meds,
+        "token": token,
+        "date": date_str,
+        "time": time_str,
+        "sign": sign,
+        "draft": draft,
+        "form_id": form_id,
+        "print_job": print_job,
+        "error": error,
+    }
+    payload_json = json.dumps(payload).replace("</", "<\\/")
+    bridge_script = f"""
+    <script>
+    (function() {{
+        const INIT_ARGS = {payload_json};
+        window.parent.postMessage({{type: "streamlit:render", args: INIT_ARGS}}, "*");
+        window.addEventListener("message", function(ev) {{
+            const d = ev && ev.data;
+            if (!d || !d.isStreamlitMessage) return;
+            if (d.type === "streamlit:setFrameHeight" && d.height) {{
+                const frames = window.parent.document.querySelectorAll("iframe");
+                frames.forEach(fr => {{
+                    try {{
+                        if (fr.contentWindow === window) fr.style.height = d.height + "px";
+                    }} catch(e) {{}}
+                }});
+            }}
+            if (d.type === "streamlit:setComponentValue" && d.value) {{
+                try {{
+                    const doc = window.parent.document;
+                    const inp = doc.querySelector('input[aria-label="LG_RX_BRIDGE_VAL"]');
+                    if (inp) {{
+                        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+                        setter.call(inp, JSON.stringify(d.value));
+                        inp.dispatchEvent(new Event("input", {{bubbles: true}}));
+                        inp.dispatchEvent(new Event("change", {{bubbles: true}}));
+                        const btns = Array.from(doc.querySelectorAll("button"));
+                        const sub = btns.find(b => (b.innerText || "").includes("Apply Rx Action"));
+                        if (sub) sub.click();
+                    }}
+                }} catch(e) {{}}
+            }}
+        }});
+    }})();
+    </script>
+    """
+    html_doc = EDITOR_HTML.replace("</body>", bridge_script + "</body>")
+    components.html(html_doc, height=820, scrolling=True)
 
 
 if "catalog_items" not in st.session_state:
@@ -1235,12 +1279,21 @@ if is_doctor_desk:
     render_medicine_manager()
 
     draft = next((r for r in today_rx if str(r.get("entry_id")) == ss.get("_edit_id")), None)
-    value = _rx_editor()(
-        meds=get_medicine_list(), token=next_tok, date=format_ddmmyyyy(today_s),
-        time=datetime.now(IST).strftime("%I:%M %p"), sign=DOCTOR_SIGN_NAME,
+    st.markdown("""<style>div[data-testid="stTextInput"]:has(input[aria-label="LG_RX_BRIDGE_VAL"]),div[data-testid="stButton"]:has(button:contains("Apply Rx Action")){position:absolute!important;left:-9999px!important;opacity:0!important;height:0!important;overflow:hidden!important;}</style>""", unsafe_allow_html=True)
+    bridge_raw = st.text_input("LG_RX_BRIDGE_VAL", value="", key=f"lg_rx_bridge_{ss.get('_form_no', 0)}", label_visibility="collapsed")
+    apply_clicked = st.button("Apply Rx Action", key=f"lg_rx_apply_{ss.get('_form_no', 0)}")
+    _render_rx_editor_inline(
+        meds=get_medicine_list(), token=next_tok, date_str=format_ddmmyyyy(today_s),
+        time_str=datetime.now(IST).strftime("%I:%M %p"), sign=DOCTOR_SIGN_NAME,
         draft=for_slip(draft) if draft else None, form_id=f"{ss.get('_form_no', 0)}-{ss.get('_edit_id')}-{today_s}",
-        print_job=ss.get("_print_job"), error=ss.get("_save_error"), key="rx_editor", default=None,
+        print_job=ss.get("_print_job"), error=ss.get("_save_error"),
     )
+    value = None
+    if apply_clicked and bridge_raw:
+        try:
+            value = json.loads(bridge_raw)
+        except Exception:
+            value = None
 
     if value and value.get("nonce") != ss.get("_done_nonce"):
         ss["_done_nonce"] = value["nonce"]
