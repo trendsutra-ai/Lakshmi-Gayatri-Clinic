@@ -506,7 +506,7 @@ st.markdown("""
         max-width: 1280px !important;
     }
     .top-banner {
-        background: linear-gradient(135deg, #0f766e 0%, #115e59 55%, #134e4a 100%);
+        background: linear-gradient(135deg, #115e59 0%, #134e4a 60%, #1e293b 100%);
         padding: 0.78rem 1.15rem;
         border-radius: 14px;
         color: #ffffff;
@@ -541,7 +541,7 @@ st.markdown("""
         white-space: nowrap;
     }
     .vitals-strip {
-        background: #eff2f4;
+        background: #e2e8f0;
         border: 1px solid #0f766e;
         border-left: 4px solid #0f766e;
         border-radius: 10px;
@@ -877,7 +877,7 @@ def render_letterhead_prescription_print(rx: dict):
     <head>
     <meta charset="utf-8">
     <style>
-        body {{ font-family: Arial, sans-serif; margin: 0; padding: 10px; color: #000000; background: #ffffff; }}
+        body {{ font-family: Arial, sans-serif; margin: 0; padding: 10px; color: #000000; background: #f8fafc; }}
         .sheet-wrap {{ max-width: 820px; margin: auto; color: #000000; padding-top: 65mm; padding-bottom: 30mm; }}
         .meta {{
             display: flex; justify-content: space-between; font-size: 13px;
@@ -920,8 +920,7 @@ def render_letterhead_prescription_print(rx: dict):
     </style>
     </head>
     <body>
-        <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; max-width:820px; margin:0 auto 8px auto;">
-            <span style="font-size:12.5px; color:#334155;">Prescription Print Preview (Sign &amp; Hand to Patient)</span>
+        <div class="no-print" style="display:flex; justify-content:flex-end; align-items:center; max-width:820px; margin:0 auto 8px auto;">
             <button class="print-btn" onclick="window.print()">🖨️ Print Prescription</button>
         </div>
         <div class="sheet-wrap">
@@ -1014,11 +1013,11 @@ if is_doctor_desk:
     if not st.session_state.get("doctor_authed", False):
         _, c_mid, _ = st.columns([1.2, 1.6, 1.2])
         with c_mid:
-            with st.container(border=True):
+            with st.form("doc_login_form", clear_on_submit=False):
                 st.markdown("### 🩺 Doctor Desk Login")
                 st.text_input("Doctor Name", value=DOCTOR_NAME, disabled=True)
                 d_pin = st.text_input("Doctor PIN", type="password", placeholder="••••", key="doc_pin_inp")
-                if st.button("Login to Doctor Desk", type="primary", use_container_width=True):
+                if st.form_submit_button("Login to Doctor Desk", type="primary", use_container_width=True):
                     if d_pin.strip() == DOCTOR_PIN or d_pin.strip() == OWNER_PIN:
                         st.session_state["doctor_authed"] = True
                         st.rerun()
@@ -1105,7 +1104,7 @@ if is_doctor_desk:
             <!DOCTYPE html><html><head><meta charset="utf-8"><style>
                 *{{box-sizing:border-box;font-family:Arial,sans-serif;}}
                 body{{margin:0;padding:2px;background:transparent;color:#0f172a;}}
-                .rx-top-bar{{background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:8px 10px;margin-bottom:6px;}}
+                .rx-top-bar{{background:#e6eceb;border:1px solid #94a3b8;border-radius:10px;padding:8px 10px;margin-bottom:6px;}}
                 .rx-bar-row{{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:6px;}}
                 .rx-bar-row:last-child{{margin-bottom:0;}}
                 .rx-grp-lbl{{font-size:11.5px;font-weight:800;color:#0f766e;text-transform:uppercase;}}
@@ -1144,7 +1143,7 @@ if is_doctor_desk:
                 <div id="linesWrap"></div>
                 <button type="button" class="add-btn" onclick="addLine()">+ Add Medicine Line</button>
                 <script>
-                const DOSAGE_OPTS = ["1-1-1","1-0-1","1-0-0","0-0-1","0-1-0","STAT","Weekly Once","Monthly Once"];
+                const DOSAGE_OPTS = ["1-1-1","1-0-1","1-0-0","0-0-1","0-1-0","STAT"];
                 const TIMING_OPTS = ["After Food","Before Food","IM","IV","IM / IV","SOS"];
                 const MED_CATALOG = {med_catalog_json};
                 let state = {{days:5,lines:[{{name:"",dosage:"",food:"",ml:"",custom_days:""}},{{name:"",dosage:"",food:"",ml:"",custom_days:""}},{{name:"",dosage:"",food:"",ml:"",custom_days:""}},{{name:"",dosage:"",food:"",ml:"",custom_days:""}}]}};
@@ -1191,20 +1190,29 @@ if is_doctor_desk:
                     }});
                     document.getElementById("commonDays").value = state.days || 5;
                 }}
+                function setActiveRow(idx){{
+                    activeIdx = idx;
+                    const rows = document.querySelectorAll(".rx-line-row");
+                    rows.forEach((r, i) => {{
+                        if(i === idx) r.classList.add("active-line");
+                        else r.classList.remove("active-line");
+                    }});
+                    renderRadios();
+                }}
                 function renderLines(){{
                     const wrap = document.getElementById("linesWrap"); wrap.innerHTML = "";
                     state.lines.forEach((line, idx) => {{
                         const row = document.createElement("div");
                         row.className = "rx-line-row" + (idx===activeIdx?" active-line":"");
-                        row.onclick = () => {{ activeIdx = idx; renderAll(); }};
+                        row.onclick = () => {{ if(activeIdx !== idx) setActiveRow(idx); }};
                         const num = document.createElement("span"); num.textContent = (idx+1)+"."; num.style.cssText="font-weight:800;color:#0f766e;width:20px;";
                         const inp = document.createElement("input"); inp.className="med-inp"; inp.placeholder="Type Medicine / Inj Name..."; inp.value=line.name||"";
-                        inp.onfocus = () => {{ activeIdx = idx; renderRadios(); }};
-                        inp.oninput = (e) => {{ line.name = e.target.value; state.lines[idx].name = e.target.value; syncParent(); }};
+                        inp.onfocus = () => {{ if(activeIdx !== idx) setActiveRow(idx); }};
+                        inp.oninput = (e) => {{ state.lines[idx].name = e.target.value; syncParent(); }};
                         const dBadge = document.createElement("span"); dBadge.className="badge"; dBadge.textContent=[line.ml,line.dosage].filter(Boolean).join(" · ")||"Dosage";
                         const tBadge = document.createElement("span"); tBadge.className="badge"; tBadge.textContent=line.food||"Timing";
                         const cDays = document.createElement("input"); cDays.className="days-inp"; cDays.placeholder=(state.days||5)+"d"; cDays.value=line.custom_days||"";
-                        cDays.oninput = (e) => {{ line.custom_days = e.target.value; syncParent(); }};
+                        cDays.oninput = (e) => {{ state.lines[idx].custom_days = e.target.value; syncParent(); }};
                         row.append(num, inp, dBadge, tBadge, cDays);
                         wrap.appendChild(row);
                     }});
@@ -1362,7 +1370,12 @@ if is_doctor_desk:
                 ed_comp = st.text_area("Edit Complaints", value=str(target_rx.get("complaints", "")), key="ed_comp_val")
                 ed_adv = st.text_area("Edit Advice", value=str(target_rx.get("advice_notes", "")), key="ed_adv_val")
                 ed_fee = st.number_input("Edit Dr Fees (₹)", min_value=0.0, step=50.0, value=float(target_rx.get("dr_fee", 250) or 250), key="ed_fee_val")
-                if st.button("💾 Save Prescription Changes", type="primary", key="ed_save_btn"):
+                b_ed1, b_ed2 = st.columns(2)
+                with b_ed1:
+                    save_ed = st.button("💾 Save Prescription Changes", type="primary", key="ed_save_btn", use_container_width=True)
+                with b_ed2:
+                    del_ed = st.button("🗑️ Delete Prescription", key="ed_del_btn", use_container_width=True)
+                if save_ed:
                     target_rx["diagnosis"] = ed_diag.strip()
                     target_rx["complaints"] = ed_comp.strip()
                     target_rx["advice_notes"] = ed_adv.strip()
@@ -1371,6 +1384,17 @@ if is_doctor_desk:
                     st.session_state["doc_print_preview"] = target_rx
                     threading.Thread(target=post_backend, args=({"action": "update_prescription", **target_rx},), daemon=True).start()
                     st.success(f"Updated prescription for {target_rx.get('patient_name', '')}.")
+                    st.rerun()
+                if del_ed:
+                    target_id = str(target_rx.get("entry_id", ""))
+                    st.session_state["clinic_rx_list"] = [
+                        r for r in st.session_state["clinic_rx_list"]
+                        if str(r.get("entry_id", "")) != target_id
+                    ]
+                    if str((st.session_state.get("doc_print_preview") or {}).get("entry_id", "")) == target_id:
+                        st.session_state.pop("doc_print_preview", None)
+                    threading.Thread(target=post_backend, args=({"action": "delete_prescription", "entry_id": target_id},), daemon=True).start()
+                    st.success(f"Deleted prescription for {target_rx.get('patient_name', '')}.")
                     st.rerun()
 
             rows = [{
@@ -1391,11 +1415,11 @@ else:
     if not st.session_state.get("pharm_user"):
         _, p_mid, _ = st.columns([1.2, 1.6, 1.2])
         with p_mid:
-            with st.container(border=True):
+            with st.form("pharm_login_form", clear_on_submit=False):
                 st.markdown("### 💊 Pharmacy Desk Login")
                 staff_pick = st.selectbox("Staff Name", PHARMACY_STAFF, key="pharm_staff_sel")
                 p_pin = st.text_input("PIN", type="password", placeholder="••••", key="pharm_pin_inp")
-                if st.button("Login to Pharmacy Desk", type="primary", use_container_width=True):
+                if st.form_submit_button("Login to Pharmacy Desk", type="primary", use_container_width=True):
                     pin_clean = p_pin.strip()
                     valid = (pin_clean == PHARMACY_PINS.get(staff_pick.strip().lower(), "")) or (pin_clean == OWNER_PIN and OWNER_PIN)
                     if valid:
@@ -1419,8 +1443,14 @@ else:
             st.session_state["pharm_user"] = None
             st.rerun()
 
-    ph_view = st.radio("Pharmacy Queue View", ["⏳ Pending Prescriptions", "📜 1-Month Prescription History"], horizontal=True, key="ph_queue_mode")
+    ph_view = st.radio(
+        "Pharmacy Queue View",
+        ["⏳ Pending Prescriptions", "💳 Payment Pending", "📜 1-Month Prescription History"],
+        horizontal=True,
+        key="ph_queue_mode",
+    )
     ready_rx = [r for r in rx_list if str(r.get("status", "")).strip() == "READY_FOR_PHARMACY"]
+    pay_pending_rx = [r for r in rx_list if str(r.get("status", "")).strip() == "PAYMENT_PENDING"]
     selected_rx = None
     if ph_view.startswith("⏳"):
         if ready_rx:
@@ -1430,6 +1460,18 @@ else:
             render_letterhead_prescription_print(selected_rx)
         else:
             st.info("No pending prescriptions in Pharmacy queue right now.")
+    elif ph_view.startswith("💳"):
+        if pay_pending_rx:
+            opts = [
+                f"Due #{r.get('token_no')} — {r.get('patient_name')} (Due: ₹{int(float(r.get('pending_amount', r.get('dr_fee', 0)) or 0))})"
+                for r in pay_pending_rx
+            ]
+            sel_i = st.selectbox("Payment Pending Prescriptions (Click to Collect)", range(len(opts)), format_func=lambda i: opts[i], key="ph_pay_pend_pick")
+            selected_rx = pay_pending_rx[sel_i]
+            render_letterhead_prescription_print(selected_rx)
+            st.warning(f"Payment Pending for **{selected_rx.get('patient_name')}** — Due Amount: **₹{float(selected_rx.get('pending_amount', selected_rx.get('dr_fee', 0)) or 0):,.0f}**")
+        else:
+            st.info("No payment-pending patients right now.")
     else:
         cutoff_30 = (today_ist() - timedelta(days=30)).strftime("%Y-%m-%d")
         month_rx = [r for r in rx_list if normalize_iso_date(r.get("date", "")) >= cutoff_30]
@@ -1445,7 +1487,9 @@ else:
             st.info("No prescriptions found in the last 1 month.")
 
     st.subheader("Dispense / Billing Entry")
-    with st.form("pharm_bill_form", clear_on_submit=False):
+    _sel_id = str(selected_rx.get("entry_id", "")) if selected_rx else "NONE"
+    _default_dr_fee = float(selected_rx.get("pending_amount", selected_rx.get("dr_fee", 0)) or 0) if selected_rx else 0.0
+    with st.form(f"pharm_bill_form_{_sel_id}", clear_on_submit=False):
         c1, c2 = st.columns(2)
         with c1:
             pt_nm = st.text_input("Patient Name*", value=str(selected_rx.get("patient_name", "")) if selected_rx else "")
@@ -1453,7 +1497,7 @@ else:
             doc_nm = st.text_input("Doctor Name", value=str(selected_rx.get("doctor_name", "")) if selected_rx else DOCTOR_NAME)
         c3, c4 = st.columns(2)
         with c3:
-            dr_fee_cash = st.number_input("Dr Fee Cash (₹)", min_value=0.0, step=50.0, value=float(selected_rx.get("dr_fee", 0) or 0) if selected_rx else 0.0)
+            dr_fee_cash = st.number_input("Dr Fee Cash (₹)", min_value=0.0, step=50.0, value=_default_dr_fee)
         with c4:
             dr_fee_upi = st.number_input("Dr Fee PhonePe (₹)", min_value=0.0, step=50.0, value=0.0)
         c5, c6 = st.columns(2)
@@ -1461,34 +1505,84 @@ else:
             med_cash = st.number_input("Medicine Sale Cash (₹)", min_value=0.0, step=50.0, value=0.0)
         with c6:
             med_upi = st.number_input("Medicine Sale PhonePe (₹)", min_value=0.0, step=50.0, value=0.0)
-        save_sale = st.form_submit_button("✅ Complete & Save Billing", type="primary", use_container_width=True)
+        b_s1, b_s2 = st.columns(2)
+        with b_s1:
+            save_sale = st.form_submit_button("✅ Complete & Save Billing", type="primary", use_container_width=True)
+        with b_s2:
+            mark_pending_pay = st.form_submit_button("💳 Mark Payment Pending", use_container_width=True)
 
-    if save_sale:
+    if save_sale or mark_pending_pay:
         if not pt_nm.strip():
             st.warning("Enter Patient Name.")
         else:
             dr_fee_val = dr_fee_cash + dr_fee_upi
             med_amt_val = med_cash + med_upi
-            pay_mode = "Split" if (dr_fee_cash + med_cash > 0 and dr_fee_upi + med_upi > 0) else ("PhonePe / UPI" if (dr_fee_upi + med_upi > 0) else "Cash")
-            entry = {
-                "entry_id": f"PH-{today_s.replace('-', '')}-{len(sales_list) + 1:02d}",
-                "date": today_s,
-                "staff_name": pharm_user,
-                "patient_name": pt_nm.strip(),
-                "doctor_name": doc_nm.strip() or DOCTOR_NAME,
-                "dr_fee": dr_fee_val,
-                "med_sale": med_amt_val,
-                "total": dr_fee_val + med_amt_val,
-                "payment_mode": pay_mode,
-            }
-            st.session_state["clinic_sales_list"] = sales_list + [entry]
-            if selected_rx:
-                for item in st.session_state["clinic_rx_list"]:
-                    if str(item.get("entry_id", "")) == str(selected_rx.get("entry_id", "")):
-                        item["status"] = "COMPLETED"
-            threading.Thread(target=post_backend, args=({"action": "add_pharmacy_sale", **entry},), daemon=True).start()
-            st.success(f"Saved billing for {pt_nm.strip()} by {pharm_user} (Total: ₹{dr_fee_val + med_amt_val:,.0f})")
-            st.rerun()
+            total_val = dr_fee_val + med_amt_val
+            if mark_pending_pay:
+                due_amt = total_val if total_val > 0 else float((selected_rx or {}).get("pending_amount", (selected_rx or {}).get("dr_fee", 0)) or 0)
+                entry = {
+                    "entry_id": f"PH-DUE-{today_s.replace('-', '')}-{len(sales_list) + 1:02d}",
+                    "rx_entry_id": str((selected_rx or {}).get("entry_id", "")),
+                    "date": today_s,
+                    "staff_name": pharm_user,
+                    "patient_name": pt_nm.strip(),
+                    "doctor_name": doc_nm.strip() or DOCTOR_NAME,
+                    "dr_fee": dr_fee_val,
+                    "med_sale": med_amt_val,
+                    "total": due_amt,
+                    "payment_mode": "PAYMENT_PENDING",
+                    "status": "PAYMENT_PENDING",
+                }
+                st.session_state["clinic_sales_list"] = sales_list + [entry]
+                if selected_rx:
+                    for item in st.session_state["clinic_rx_list"]:
+                        if str(item.get("entry_id", "")) == str(selected_rx.get("entry_id", "")):
+                            item["status"] = "PAYMENT_PENDING"
+                            item["pending_amount"] = due_amt
+                else:
+                    pend_rx = {
+                        "entry_id": f"RX-DUE-{today_s.replace('-', '')}-{len(rx_list) + 1:02d}",
+                        "token_no": sum(1 for r in rx_list if normalize_iso_date(r.get("date", "")) == today_s) + 1,
+                        "date": today_s,
+                        "patient_name": pt_nm.strip(),
+                        "age": "",
+                        "gender": "",
+                        "doctor_name": doc_nm.strip() or DOCTOR_NAME,
+                        "medicines_json": [],
+                        "dr_fee": dr_fee_val,
+                        "pending_amount": due_amt,
+                        "status": "PAYMENT_PENDING",
+                        "created_at": now_ist_str(),
+                        "updated_at": now_ist_str(),
+                    }
+                    st.session_state["clinic_rx_list"] = rx_list + [pend_rx]
+                threading.Thread(target=post_backend, args=({"action": "mark_payment_pending", **entry},), daemon=True).start()
+                st.warning(f"Marked Payment Pending for {pt_nm.strip()} (Due: ₹{due_amt:,.0f}).")
+                st.rerun()
+            else:
+                pay_mode = "Split" if (dr_fee_cash + med_cash > 0 and dr_fee_upi + med_upi > 0) else ("PhonePe / UPI" if (dr_fee_upi + med_upi > 0) else "Cash")
+                entry = {
+                    "entry_id": f"PH-{today_s.replace('-', '')}-{len(sales_list) + 1:02d}",
+                    "rx_entry_id": str((selected_rx or {}).get("entry_id", "")),
+                    "date": today_s,
+                    "staff_name": pharm_user,
+                    "patient_name": pt_nm.strip(),
+                    "doctor_name": doc_nm.strip() or DOCTOR_NAME,
+                    "dr_fee": dr_fee_val,
+                    "med_sale": med_amt_val,
+                    "total": total_val,
+                    "payment_mode": pay_mode,
+                    "status": "COMPLETED",
+                }
+                st.session_state["clinic_sales_list"] = sales_list + [entry]
+                if selected_rx:
+                    for item in st.session_state["clinic_rx_list"]:
+                        if str(item.get("entry_id", "")) == str(selected_rx.get("entry_id", "")):
+                            item["status"] = "COMPLETED"
+                            item["pending_amount"] = 0.0
+                threading.Thread(target=post_backend, args=({"action": "add_pharmacy_sale", **entry},), daemon=True).start()
+                st.success(f"Saved billing for {pt_nm.strip()} by {pharm_user} (Total: ₹{total_val:,.0f})")
+                st.rerun()
 
     today_sales = [s for s in st.session_state["clinic_sales_list"] if normalize_iso_date(s.get("date", "")) == today_s]
     if today_sales:
