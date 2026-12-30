@@ -19,7 +19,7 @@ _favicon_path = next(
     None,
 )
 st.set_page_config(
-    page_title="Lakshmi Gayatri Clinic",
+    page_title="Lakshmi Gayatri Clinic v5.1",
     page_icon=_favicon_path or "🏥",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -1038,14 +1038,14 @@ function meds(){return lines.filter(l=>l.name.trim()).map(l=>{let d=l.dosage;if(
  const c=parseInt(String(l.custom_days).replace(/\D/g,""));return{name:l.name.trim(),dosage:d,food:l.food,days:c?dayTxt(c):(d.toUpperCase()=="STAT"?"1 Day":common())}})}
 function collect(){const r={};F.forEach(k=>r[k]=$(k).value.trim());r.medicines_json=meds();r.common_days=common();r.entry_id=uid;return r}
 const vit=(v,u)=>!v?"-":(String(v).toLowerCase().includes(u.toLowerCase())?v:v+" "+u);
-function sheet(r,tok,date,time){const ch=r.common_days||"";
+function sheet(r,tok,date,time){const ch=r.common_days||common();
  const rows=(r.medicines_json||[]).map((m,i)=>{const t=m.food&&m.days&&m.days!=ch&&String(m.dosage).toUpperCase()!="STAT"?m.food+" ("+m.days+")":(m.food||"");
   return `<tr><td>${i+1}.</td><td><b>${esc(m.name)}</b></td><td>${esc(m.dosage)}</td><td>${esc(t)}</td></tr>`}).join("");
- $("sheet").innerHTML=`<div class="meta"><div><b>Patient:</b> ${esc(r.patient_name||"—")} | <b>Age/Sex:</b> ${esc(r.age||"—")} / ${esc(r.gender)}</div><div><b>Token:</b> #${esc(tok)} | <b>Date:</b> ${esc(date)} | <b>Time:</b> ${esc(time)}</div></div>
+ $("sheet").innerHTML=`<div class="meta"><div><b>Patient:</b> ${esc(r.patient_name||"—")} | <b>Age/Sex:</b> ${esc(r.age||"—")} / ${esc(r.gender||"Male")}</div><div><b>Token:</b> #${esc(tok)} | <b>Date:</b> ${esc(date)} | <b>Time:</b> ${esc(time)}</div></div>
  <div class="vit"><b>Vitals:</b> BP: <b>${esc(vit(r.bp,"mmHg"))}</b> • Temp: <b>${esc(vit(r.temp,"°F"))}</b> • Pulse/SpO2: <b>${esc(r.pulse_spo2||"-")}</b> • RBS: <b>${esc(vit(r.rbs,"mg/dL"))}</b></div>
  <div class="clin"><div class="lbl">Diagnosis</div><div class="pre">${esc(r.diagnosis)}</div><div class="lbl">Complaints</div><div class="pre">${esc(r.complaints)}</div></div>
- <div class="split"><div class="lft"><b style="font-size:18px">℞</b><table><tr><th>No.</th><th>Medicine / Inj Name</th><th>Dosage</th><th>${esc(ch)} · Timing</th></tr>${rows}</table></div><div class="rgt"><b><u>Advice</u></b><div class="pre">${esc(r.advice_notes)}</div></div></div>
- <div class="sign">${esc(A.sign)}<br><small>Signature</small></div>`}
+ <div class="split"><div class="lft"><b style="font-size:18px">℞</b><table><tr><th>No.</th><th>Medicine / Inj Name</th><th>Dosage</th><th>${esc(ch?ch+" · ":"")}Timing</th></tr>${rows}</table></div><div class="rgt"><b><u>Advice</u></b><div class="pre">${esc(r.advice_notes)}</div></div></div>
+ <div class="sign">${esc(A.sign||"")}<br><small>Signature</small></div>`}
 function preview(){const d=A.draft;sheet(collect(),d?d.token_no:A.token,d?d.disp_date:A.date,d?d.disp_time:A.time);height()}
 function height(){send("streamlit:setFrameHeight",{height:document.body.scrollHeight+12})}
 function pills(box,vals,key){vals.forEach(v=>{const b=document.createElement("button");b.className="pill"+(lines[act][key]==v?" on":"");b.textContent=v;b.onclick=()=>{lines[act][key]=lines[act][key]==v?"":v;draw()};box.appendChild(b)})}
@@ -1075,9 +1075,10 @@ $("bc").onclick=()=>{if(A.draft){busy(true);send("streamlit:setComponentValue",{
 $("add").onclick=()=>{lines.push(blank());act=lines.length-1;draw()};
 $("q").oninput=find;$("q").onfocus=find;$("q").onblur=()=>setTimeout(()=>$("drop").style.display="none",150);
 $("q").onkeydown=e=>{if(e.key=="Enter"&&$("drop").firstChild){pick($("drop").firstChild.textContent)}};
-[...F,"days"].forEach(k=>{$(k).addEventListener("input",preview);$(k).addEventListener("change",preview)});
+[...F].forEach(k=>{$(k).addEventListener("input",preview);$(k).addEventListener("change",preview)});
+$("days").addEventListener("input",draw);$("days").addEventListener("change",draw);
 window.addEventListener("message",e=>{if(!e.data||e.data.type!="streamlit:render")return;A=e.data.args;
- if(A.form_id!==formId){formId=A.form_id;load(A.draft);busy(false);draw()}else preview();
+ if(A.form_id!==formId){formId=A.form_id;load(A.draft);busy(false);draw()}else{busy(false);preview();}
  if(A.error&&A.error.nonce===pending){pending=null;busy(false);$("err").textContent=A.error.msg;height()}
  const j=A.print_job;if(j&&j.nonce!==printed){printed=j.nonce;sheet(j.rx,j.rx.token_no,j.rx.disp_date,j.rx.disp_time);setTimeout(()=>{window.print();preview()},300)}});
 send("streamlit:componentReady",{apiVersion:1});
