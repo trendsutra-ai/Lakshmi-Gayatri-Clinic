@@ -703,16 +703,33 @@ def post_backend(payload: dict) -> dict:
 # 4. MEDICINE CATALOG & PRESCRIPTION HELPERS
 # -----------------------------------------------------------------------------
 def get_medicine_list() -> list:
+    hub_data = _get_hub().get("data") or {}
+    master_items = st.session_state.get("catalog_items")
+    if master_items is None:
+        master_items = hub_data.get("catalog_items")
+    if isinstance(master_items, list) and len(master_items) > 0:
+        meds = {str(m).strip() for m in master_items if str(m).strip()}
+        return sorted(meds, key=lambda x: x.split(", ", 1)[-1].casefold())
+
     changes = st.session_state.get("catalog_changes")
     if changes is None:
-        changes = (_get_hub().get("data") or {}).get("catalog_changes", [])
+        changes = hub_data.get("catalog_changes", [])
     meds = set(DEFAULT_MEDICINES)
     for c in (changes or []):
-        name = str(c.get("medicine", "")).strip()
-        if c.get("status") == "REMOVED":
-            meds.discard(name)
-        elif name:
-            meds.add(name)
+        if isinstance(c, dict):
+            name = str(c.get("medicine", "")).strip()
+            status = str(c.get("status", "")).strip().upper()
+            if not name:
+                vals = [str(v).strip() for v in c.values() if str(v).strip()]
+                for v in vals:
+                    if v.upper() in ("ACTIVE", "REMOVED"):
+                        status = v.upper()
+                    elif not v.startswith("202"):
+                        name = v
+            if status == "REMOVED":
+                meds.discard(name)
+            elif name:
+                meds.add(name)
     return sorted(meds, key=lambda x: x.split(", ", 1)[-1].casefold())
 
 def render_medicine_manager():
@@ -742,6 +759,14 @@ def render_medicine_manager():
         if save and (not name or (new_med.casefold() != pick.casefold() and new_med.casefold() in [m.casefold() for m in meds])):
             st.warning("Enter a medicine name that is not already in the list.")
             return
+        cur_set = set(meds)
+        if not is_new:
+            cur_set.discard(pick)
+        if save:
+            cur_set.add(new_med)
+        updated_sorted = sorted(cur_set, key=lambda x: x.split(", ", 1)[-1].casefold())
+        st.session_state["catalog_items"] = updated_sorted
+
         changes = [dict(c) for c in (st.session_state.get("catalog_changes") or [])]
         if not is_new:
             changes = [c for c in changes if str(c.get("medicine", "")).casefold() != pick.casefold()]
@@ -753,6 +778,7 @@ def render_medicine_manager():
         st.session_state["catalog_changes"] = changes
         hub = _get_hub()
         if isinstance(hub.get("data"), dict):
+            hub["data"]["catalog_items"] = updated_sorted
             hub["data"]["catalog_changes"] = changes
         post_backend({
             "action": "catalog_change",
@@ -760,6 +786,7 @@ def render_medicine_manager():
             "add": new_med if save else None,
             "medicine": new_med if save else pick,
             "status": "ACTIVE" if save else "REMOVED",
+            "base_medicines": DEFAULT_MEDICINES,
         })
         st.session_state["_catalog_msg"] = f"✅ {'Saved: ' + new_med if save else 'Removed: ' + pick}"
         st.rerun()
@@ -814,7 +841,182 @@ def _extract_rx_time(rx: dict) -> str:
                 pass
     return datetime.now(IST).strftime("%I:%M %p")
 
-def render_letterhead_prescription_print(rx: dict):
+def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, sign_name: str):
+    """Real-time live prescription preview that updates automatically as the doctor types or picks medicines."""
+    live_html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <meta charset="utf-8">
+    <style>
+        body {{ font-family: Arial, sans-serif; margin: 0; padding: 10px; color: #000000; background: #f8fafc; }}
+        .sheet-wrap {{ max-width: 820px; margin: auto; color: #000000; padding-top: 65mm; padding-bottom: 30mm; }}
+        .meta {{
+            display: flex; justify-content: space-between; font-size: 13px;
+            padding: 7px 10px; border: 1.5px solid #000000; border-radius: 6px;
+            margin-bottom: 8px; flex-wrap: wrap; gap: 6px;
+        }}
+        .vitals {{
+            background: #f8fafc; padding: 7px 10px; border-radius: 6px;
+            font-size: 12.5px; margin-bottom: 8px; border: 1.5px solid #475569;
+        }}
+        .clinical-box {{
+            border: 1px solid #94a3b8; border-radius: 6px;
+            padding: 7px 10px; margin-bottom: 10px; font-size: 13px;
+        }}
+        .clinical-row {{ margin-bottom: 5px; padding-bottom: 4px; border-bottom: 1px dashed #cbd5e1; }}
+        .clinical-row:last-child {{ margin-bottom: 0; padding-bottom: 0; border-bottom: none; }}
+        .clinical-lbl {{ font-size: 11.5px; font-weight: 800; text-transform: uppercase; margin-bottom: 2px; }}
+        .split {{ display: flex; min-height: 210px; padding-top: 6px; }}
+        .left-rx {{ width: 80%; padding-right: 10px; }}
+        .right-adv {{ width: 20%; border-left: 1px solid #94a3b8; padding-left: 10px; }}
+        table {{ width: 100%; border-collapse: collapse; font-size: 13px; }}
+        thead tr {{ border-bottom: 1.5px solid #000000; }}
+        th {{ text-align: left; padding: 5px 4px; font-size: 12px; font-weight: 800; }}
+        .print-btn {{
+            background: #0f766e; color: #ffffff; border: none; padding: 8px 16px;
+            font-size: 13.5px; font-weight: bold; border-radius: 8px; cursor: pointer;
+        }}
+        .sign-area {{
+            margin-top: 42px; display: flex; justify-content: flex-end; page-break-inside: avoid;
+        }}
+        .sign-box {{
+            border-top: 1.2px solid #000000; padding-top: 5px; min-width: 210px;
+            text-align: center; font-size: 13.5px; font-weight: 800;
+        }}
+        @page {{ size: A4; margin: 0; }}
+        @media print {{
+            .no-print {{ display: none !important; }}
+            body {{ padding: 0; }}
+        }}
+    </style>
+    </head>
+    <body>
+        <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; max-width:820px; margin:0 auto 8px auto;">
+            <span style="font-size:12.5px;font-weight:800;color:#0f766e;">● Live Auto-Preview (Updates automatically as you type/select)</span>
+            <button class="print-btn" onclick="window.print()">🖨️ Print Prescription</button>
+        </div>
+        <div class="sheet-wrap">
+            <div class="meta">
+                <div><strong>Patient:</strong> <span id="lp_name">—</span> &nbsp;|&nbsp; <strong>Age/Sex:</strong> <span id="lp_age">—</span> / <span id="lp_sex">Male</span></div>
+                <div><strong>Token:</strong> #{token_no} &nbsp;|&nbsp; <strong>Date:</strong> {html.escape(disp_date)} &nbsp;|&nbsp; <strong>Time:</strong> {html.escape(disp_time)}</div>
+            </div>
+            <div class="vitals">
+                <strong>Vitals:</strong> &nbsp; BP: <strong id="lp_bp">-</strong> &bull; Temp: <strong id="lp_temp">-</strong> &bull; Pulse/SpO2: <strong id="lp_pulse">-</strong> &bull; RBS: <strong id="lp_rbs">-</strong>
+            </div>
+            <div class="clinical-box">
+                <div class="clinical-row"><div class="clinical-lbl">Diagnosis</div><div id="lp_diag">&nbsp;</div></div>
+                <div class="clinical-row"><div class="clinical-lbl">Complaints</div><div id="lp_comp">&nbsp;</div></div>
+            </div>
+            <div class="split">
+                <div class="left-rx">
+                    <div style="font-size:17px; font-weight:800; margin-bottom:6px;">℞</div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width:7%;">No.</th>
+                                <th style="width:46%;">Medicine / Inj Name</th>
+                                <th style="width:22%;">Dosage</th>
+                                <th style="width:25%;" id="lp_timing_hdr">5 Days · Timing</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lp_meds_body"></tbody>
+                    </table>
+                </div>
+                <div class="right-adv">
+                    <div style="font-size:13.5px; font-weight:800; margin-bottom:6px; text-decoration:underline;">Advice</div>
+                    <div style="font-size:12.5px; line-height:1.45;" id="lp_adv"></div>
+                </div>
+            </div>
+            <div class="sign-area">
+                <div class="sign-box">{html.escape(sign_name)}<br><span style="font-size:11px;font-weight:600;">Signature</span></div>
+            </div>
+        </div>
+        <script>
+        function esc(s) {{
+            return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+        }}
+        function fmtVital(val, unit) {{
+            const v = String(val || "").trim();
+            if (!v || v === "-") return "-";
+            return v.toLowerCase().includes(unit.toLowerCase()) ? v : (v + " " + unit);
+        }}
+        function readParentVal(ariaLabel) {{
+            try {{
+                const doc = window.parent.document;
+                const el = doc.querySelector('input[aria-label="' + ariaLabel + '"]') || doc.querySelector('textarea[aria-label="' + ariaLabel + '"]');
+                return el ? (el.value || "") : "";
+            }} catch(e) {{ return ""; }}
+        }}
+        function readParentSex() {{
+            try {{
+                const doc = window.parent.document;
+                const box = doc.querySelector('[data-baseweb="select"]');
+                return box ? (box.innerText || "Male").trim().split("\n")[0] : "Male";
+            }} catch(e) {{ return "Male"; }}
+        }}
+        function updateLivePreview() {{
+            const ptName = readParentVal("Patient Name*").trim();
+            const ptAge = readParentVal("Age").trim();
+            const ptSex = readParentSex();
+            const bp = readParentVal("BP");
+            const temp = readParentVal("Temp");
+            const pulse = readParentVal("Pulse/SpO2").trim() || "-";
+            const rbs = readParentVal("RBS");
+            const diag = readParentVal("Diagnosis").trim();
+            const comp = readParentVal("Complaints").trim();
+            const adv = readParentVal("Advice").trim();
+
+            document.getElementById("lp_name").textContent = ptName || "—";
+            document.getElementById("lp_age").textContent = ptAge || "—";
+            document.getElementById("lp_sex").textContent = ptSex || "Male";
+            document.getElementById("lp_bp").textContent = fmtVital(bp, "mmHg");
+            document.getElementById("lp_temp").textContent = fmtVital(temp, "°F");
+            document.getElementById("lp_pulse").textContent = pulse;
+            document.getElementById("lp_rbs").textContent = fmtVital(rbs, "mg/dL");
+            document.getElementById("lp_diag").innerHTML = diag ? esc(diag).replace(/\n/g, "<br>") : "&nbsp;";
+            document.getElementById("lp_comp").innerHTML = comp ? esc(comp).replace(/\n/g, "<br>") : "&nbsp;";
+            document.getElementById("lp_adv").innerHTML = adv ? esc(adv).replace(/\n/g, "<br>") : "";
+
+            const rxRaw = readParentVal("RX_DATA_SYNC");
+            let parsed = {{ days: 5, lines: [] }};
+            try {{ if (rxRaw) parsed = JSON.parse(rxRaw); }} catch(e) {{}}
+            const cDays = parseInt(parsed.days || 5, 10) || 5;
+            const cDaysHdr = cDays === 1 ? "1 Day" : (cDays + " Days");
+            document.getElementById("lp_timing_hdr").textContent = cDaysHdr + " · Timing";
+
+            const tbody = document.getElementById("lp_meds_body");
+            let rowsHtml = "";
+            let idx = 0;
+            (parsed.lines || []).forEach(line => {{
+                const nm = String(line.name || "").trim();
+                if (!nm) return;
+                idx += 1;
+                let dos = String(line.dosage || "").trim();
+                const ml = String(line.ml || "").trim();
+                if (ml && !dos.includes(ml)) dos = dos ? (ml + " · " + dos) : ml;
+                const cd = String(line.custom_days || "").replace(/\D/g, "");
+                const dStr = cd ? (parseInt(cd, 10) === 1 ? "1 Day" : (parseInt(cd, 10) + " Days")) : (dos.toUpperCase() === "STAT" ? "1 Day" : cDaysHdr);
+                const food = String(line.food || "").trim();
+                const timingCell = (dStr && dStr !== cDaysHdr && dos.toUpperCase() !== "STAT" && food) ? (food + " (" + dStr + ")") : food;
+                rowsHtml += '<tr>' +
+                    '<td style="padding:6px 4px;">' + idx + '.</td>' +
+                    '<td style="padding:6px 4px; font-weight:700;">' + esc(nm) + '</td>' +
+                    '<td style="padding:6px 4px;">' + esc(dos) + '</td>' +
+                    '<td style="padding:6px 4px;">' + esc(timingCell) + '</td>' +
+                '</tr>';
+            }});
+            tbody.innerHTML = rowsHtml;
+        }}
+        setInterval(updateLivePreview, 300);
+        updateLivePreview();
+        </script>
+    </body>
+    </html>
+    """
+    components.html(live_html, height=540, scrolling=True)
+
+def render_letterhead_prescription_print(rx: dict, auto_print: bool = False):
     """Clean clinic prescription print: same logo, NO Stream/Streamlit branding, Dr. K V Ramkumar signature below."""
     meds = _parse_medicines_list(rx.get("medicines_json", "[]"))
     common_days_hdr = str(rx.get("common_days", "") or "").strip()
@@ -960,6 +1162,7 @@ def render_letterhead_prescription_print(rx: dict):
                 <div class="sign-box">{sign_disp}<br><span style="font-size:11px;font-weight:600;">Signature</span></div>
             </div>
         </div>
+        {"<script>setTimeout(function(){ window.print(); }, 350);</script>" if auto_print else ""}
     </body>
     </html>
     """
@@ -998,8 +1201,19 @@ if "clinic_rx_list" not in st.session_state or st.session_state.get("_rx_epoch")
     remote_data = fetch_all_data(epoch)
     st.session_state["clinic_rx_list"] = list(remote_data.get("prescriptions", []) or [])
     st.session_state["clinic_sales_list"] = list(remote_data.get("op_sales", []) or [])
-    if "catalog_changes" not in st.session_state and remote_data.get("catalog_changes"):
-        st.session_state["catalog_changes"] = remote_data.get("catalog_changes")
+    st.session_state["catalog_changes"] = list(remote_data.get("catalog_changes", []) or [])
+    remote_items = remote_data.get("catalog_items")
+    if isinstance(remote_items, list) and len(remote_items) > 0:
+        st.session_state["catalog_items"] = list(remote_items)
+    elif APPS_SCRIPT_URL and not st.session_state.get("_seeded_catalog"):
+        st.session_state["_seeded_catalog"] = True
+        seeded = get_medicine_list()
+        st.session_state["catalog_items"] = seeded
+        threading.Thread(
+            target=post_backend,
+            args=({"action": "init_medicine_catalog", "medicines": seeded},),
+            daemon=True,
+        ).start()
     st.session_state["_rx_epoch"] = epoch
 
 rx_list = st.session_state["clinic_rx_list"]
@@ -1295,7 +1509,7 @@ if is_doctor_desk:
 
     if print_sub:
         clean_meds, c_days_str = _build_clean_meds(rx_json_raw)
-        st.session_state["doc_print_preview"] = {
+        printed_rx = {
             "patient_name": pt_name.strip() or "Patient",
             "age": pt_age.strip(),
             "gender": pt_gender,
@@ -1312,6 +1526,10 @@ if is_doctor_desk:
             "medicines_json": clean_meds,
             "advice_notes": advice_notes.strip(),
         }
+        st.session_state["doc_print_preview"] = printed_rx
+        st.session_state["_auto_trigger_print"] = True
+        st.session_state["_doc_fver"] = fver + 1
+        st.session_state["_doc_msg"] = f"🖨️ Printed Rx for {printed_rx['patient_name']} — Ready for next patient!"
         st.rerun()
 
     if fwd_sub:
@@ -1342,14 +1560,26 @@ if is_doctor_desk:
                 "updated_at": now_ist_str(),
             }
             st.session_state["clinic_rx_list"] = rx_list + [new_rx]
-            st.session_state["doc_print_preview"] = new_rx
+            st.session_state.pop("doc_print_preview", None)
             st.session_state["_doc_fver"] = fver + 1
-            st.session_state["_doc_msg"] = f"✅ Forwarded Token #{next_tok} — {pt_name.strip()} to Pharmacy Desk!"
+            st.session_state["_doc_msg"] = f"✅ Forwarded Token #{next_tok} — {pt_name.strip()} to Pharmacy Desk! Ready for next patient."
             threading.Thread(target=post_backend, args=({"action": "doctor_forward_pharmacy", **new_rx},), daemon=True).start()
             st.rerun()
 
+    # Live Auto-Updating Print Preview below the Doctor form (updates instantly on every keystroke/selection!)
     if st.session_state.get("doc_print_preview"):
-        render_letterhead_prescription_print(st.session_state["doc_print_preview"])
+        auto_pr = bool(st.session_state.pop("_auto_trigger_print", False))
+        render_letterhead_prescription_print(st.session_state["doc_print_preview"], auto_print=auto_pr)
+        if st.button("🧹 Clear Printed Preview", key="clear_pr_prev_btn"):
+            st.session_state.pop("doc_print_preview", None)
+            st.rerun()
+    else:
+        render_live_doctor_preview(
+            token_no=next_tok,
+            disp_date=today_ist().strftime("%d-%m-%Y"),
+            disp_time=datetime.now(IST).strftime("%I:%M %p"),
+            sign_name=DOCTOR_SIGN_NAME,
+        )
 
     cutoff_30 = (today_ist() - timedelta(days=30)).strftime("%Y-%m-%d")
     month_rx = [r for r in st.session_state["clinic_rx_list"] if normalize_iso_date(r.get("date", "")) >= cutoff_30]
@@ -1485,6 +1715,20 @@ else:
             render_letterhead_prescription_print(selected_rx)
         else:
             st.info("No prescriptions found in the last 1 month.")
+
+    if selected_rx:
+        if st.button(
+            f"🗑️ Delete Prescription (#{selected_rx.get('token_no', '')} — {selected_rx.get('patient_name', '')})",
+            key=f"ph_del_rx_{selected_rx.get('entry_id', '')}",
+        ):
+            del_id = str(selected_rx.get("entry_id", ""))
+            st.session_state["clinic_rx_list"] = [
+                r for r in st.session_state["clinic_rx_list"]
+                if str(r.get("entry_id", "")) != del_id
+            ]
+            threading.Thread(target=post_backend, args=({"action": "delete_prescription", "entry_id": del_id},), daemon=True).start()
+            st.success(f"Deleted prescription for {selected_rx.get('patient_name', '')}.")
+            st.rerun()
 
     st.subheader("Dispense / Billing Entry")
     _sel_id = str(selected_rx.get("entry_id", "")) if selected_rx else "NONE"
