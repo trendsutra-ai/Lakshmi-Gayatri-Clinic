@@ -721,7 +721,7 @@ def get_medicine_list() -> list:
 
 def render_medicine_manager():
     types = ["Tab", "Syp", "Inj", "Oint", "Cap", "Neb", "Sol"]
-    with st.expander("💊 Medicine Collection — Add / Edit / Remove / Save"):
+    with st.expander("💊 Medicine Collection — Add / Edit / Remove / Save", expanded=False):
         if st.session_state.get("_catalog_msg"):
             st.success(st.session_state.pop("_catalog_msg"))
         meds = get_medicine_list()
@@ -842,7 +842,7 @@ def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, si
     <meta charset="utf-8">
     <style>
         body {{ font-family: Arial, sans-serif; margin: 0; padding: 8px; color: #000000; background: #f8fafc; }}
-        .sheet-wrap {{ max-width: 820px; margin: auto; color: #000000; padding-top: 65mm; padding-bottom: 30mm; }}
+        .sheet-wrap {{ max-width: 820px; margin: auto; color: #000000; padding-top: 10mm; padding-bottom: 10mm; }}
         .meta {{
             display: flex; justify-content: space-between; font-size: 13px;
             padding: 7px 10px; border: 1.5px solid #000000; border-radius: 6px;
@@ -875,9 +875,7 @@ def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, si
     </style>
     </head>
     <body>
-        <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; max-width:820px; margin:0 auto 6px auto;">
-            <span style="font-size:12.5px;font-weight:800;color:#0f766e;">● Live Prescription Preview (Updates automatically as you type/select)</span>
-        </div>
+        
         <div class="sheet-wrap">
             <div class="meta">
                 <div><strong>Patient:</strong> <span id="lp_name">—</span> &nbsp;|&nbsp; <strong>Age/Sex:</strong> <span id="lp_age">—</span> / <span id="lp_sex">Male</span></div>
@@ -1054,7 +1052,7 @@ def render_letterhead_prescription_print(rx: dict, auto_print: bool = False):
     <meta charset="utf-8">
     <style>
         body {{ font-family: Arial, sans-serif; margin: 0; padding: 8px; color: #000000; background: #f8fafc; }}
-        .sheet-wrap {{ max-width: 820px; margin: auto; color: #000000; padding-top: 65mm; padding-bottom: 30mm; }}
+        .sheet-wrap {{ max-width: 820px; margin: auto; color: #000000; padding-top: 10mm; padding-bottom: 10mm; }}
         .meta {{
             display: flex; justify-content: space-between; font-size: 13px;
             padding: 7px 10px; border: 1.5px solid #000000; border-radius: 6px;
@@ -1165,6 +1163,9 @@ st.markdown(f"""
 # Non-blocking fast state sync
 epoch = int(st.session_state.get("_remote_epoch", 0))
 remote_data = fetch_all_data_fast(epoch)
+if "catalog_items" not in st.session_state or len(st.session_state["catalog_items"]) < 20:
+    st.session_state["catalog_items"] = _sort_meds(DEFAULT_MEDICINES)
+
 if "clinic_rx_list" not in st.session_state or st.session_state.get("_rx_epoch") != epoch:
     if remote_data.get("status") == "success":
         st.session_state["clinic_rx_list"] = list(remote_data.get("prescriptions", []) or [])
@@ -1232,85 +1233,85 @@ if is_doctor_desk:
         {"name": "", "dosage": "", "food": "", "ml": "", "custom_days": ""},
     ]
 
-    with st.form(f"doc_form_{rx_key}", clear_on_submit=False):
-        st.markdown('<div class="vitals-strip">', unsafe_allow_html=True)
-        p1, p2, p3, p4, v1, v2, v3, v4 = st.columns([2.1, 0.8, 0.9, 1.5, 1.0, 0.9, 1.1, 0.9])
-        with p1:
-            pt_name = st.text_input("Patient Name*", placeholder="Patient full name", key=f"d_pt_{rx_key}")
-        with p2:
-            pt_age = st.text_input("Age", placeholder="42 Y", key=f"d_age_{rx_key}")
-        with p3:
-            pt_gender = st.selectbox("Sex", ["Male", "Female", "Other"], key=f"d_sex_{rx_key}")
-        with p4:
-            doc_name = st.text_input("Doctor", value=DOCTOR_NAME, key=f"d_doc_{rx_key}")
-        with v1:
-            pt_bp = st.text_input("BP", placeholder="120/80", key=f"d_bp_{rx_key}")
-        with v2:
-            pt_temp = st.text_input("Temp", placeholder="98.6", key=f"d_tmp_{rx_key}")
-        with v3:
-            pt_pulse = st.text_input("Pulse/SpO2", placeholder="78/99%", key=f"d_pls_{rx_key}")
-        with v4:
-            pt_rbs = st.text_input("RBS", placeholder="110", key=f"d_rbs_{rx_key}")
-        st.markdown('</div>', unsafe_allow_html=True)
+    col_entry, col_preview = st.columns([1.15, 1.0], gap="medium")
 
-        dc1, dc2 = st.columns(2)
-        with dc1:
-            pt_diag = st.text_area("Diagnosis", height=64, placeholder="Diagnosis / findings...", key=f"d_diag_{rx_key}")
-        with dc2:
-            pt_comp = st.text_area("Complaints", height=64, placeholder="Patient symptoms...", key=f"d_comp_{rx_key}")
+    with col_entry:
+        with st.form(f"doc_form_{rx_key}", clear_on_submit=False):
+            st.markdown('<div class="vitals-strip">', unsafe_allow_html=True)
+            p1, p2, p3, p4 = st.columns([2.2, 0.9, 1.0, 1.5])
+            with p1:
+                pt_name = st.text_input("Patient Name*", placeholder="Patient full name", key=f"d_pt_{rx_key}")
+            with p2:
+                pt_age = st.text_input("Age", placeholder="42 Y", key=f"d_age_{rx_key}")
+            with p3:
+                pt_gender = st.selectbox("Sex", ["Male", "Female", "Other"], key=f"d_sex_{rx_key}")
+            with p4:
+                doc_name = st.text_input("Doctor", value=DOCTOR_NAME, key=f"d_doc_{rx_key}")
 
-        st.markdown("<div style='font-size:1.25rem;font-weight:800;'>℞</div>", unsafe_allow_html=True)
+            v1, v2, v3, v4 = st.columns(4)
+            with v1:
+                pt_bp = st.text_input("BP", placeholder="120/80", key=f"d_bp_{rx_key}")
+            with v2:
+                pt_temp = st.text_input("Temp", placeholder="98.6", key=f"d_tmp_{rx_key}")
+            with v3:
+                pt_pulse = st.text_input("Pulse/SpO2", placeholder="78/99%", key=f"d_pls_{rx_key}")
+            with v4:
+                pt_rbs = st.text_input("RBS", placeholder="110", key=f"d_rbs_{rx_key}")
+            st.markdown('</div>', unsafe_allow_html=True)
 
-        left_rx, right_adv = st.columns([3.45, 0.55])
-        with left_rx:
+            dc1, dc2 = st.columns(2)
+            with dc1:
+                pt_diag = st.text_area("Diagnosis", height=54, placeholder="Diagnosis...", key=f"d_diag_{rx_key}")
+            with dc2:
+                pt_comp = st.text_area("Complaints", height=54, placeholder="Symptoms...", key=f"d_comp_{rx_key}")
+
             init_payload = json.dumps({"days": 5, "lines": default_lines})
             rx_json_raw = st.text_input("RX_DATA_SYNC", value=init_payload, key=f"rx_sync_{rx_key}", label_visibility="collapsed")
             st.markdown("""<style>div[data-testid="stTextInput"]:has(input[aria-label="RX_DATA_SYNC"]){position:absolute!important;left:-9999px!important;opacity:0!important;}</style>""", unsafe_allow_html=True)
             safe_b64 = base64.b64encode(init_payload.encode("utf-8")).decode("utf-8")
-            med_catalog_json = json.dumps(get_medicine_list()).replace("</", "<\/")
+            med_catalog_json = json.dumps(get_medicine_list()).replace("</", "<\\/")
 
             components.html(f"""
             <!DOCTYPE html><html><head><meta charset="utf-8"><style>
                 *{{box-sizing:border-box;font-family:Arial,sans-serif;}}
                 body{{margin:0;padding:2px;background:transparent;color:#0f172a;}}
-                .rx-top-bar{{background:#e6eceb;border:1px solid #94a3b8;border-radius:10px;padding:8px 10px;margin-bottom:6px;}}
-                .rx-bar-row{{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:6px;}}
+                .rx-top-bar{{background:#e6eceb;border:1px solid #94a3b8;border-radius:8px;padding:6px 8px;margin-bottom:5px;}}
+                .rx-bar-row{{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-bottom:4px;}}
                 .rx-bar-row:last-child{{margin-bottom:0;}}
-                .rx-grp-lbl{{font-size:11.5px;font-weight:800;color:#0f766e;text-transform:uppercase;}}
-                .pill{{background:#fff;border:1px solid #64748b;border-radius:7px;padding:4px 8px;font-size:12px;font-weight:700;cursor:pointer;}}
+                .rx-grp-lbl{{font-size:11px;font-weight:800;color:#0f766e;text-transform:uppercase;}}
+                .pill{{background:#fff;border:1px solid #64748b;border-radius:6px;padding:3px 7px;font-size:11.5px;font-weight:700;cursor:pointer;}}
                 .pill.selected{{background:#0f766e;border-color:#0f766e;color:#fff;}}
-                .rx-line-row{{display:flex;align-items:center;gap:6px;padding:5px 7px;margin-bottom:5px;border-bottom:1px solid #64748b;border-radius:7px;}}
+                .rx-line-row{{display:flex;align-items:center;gap:5px;padding:4px 6px;margin-bottom:4px;border-bottom:1px solid #64748b;border-radius:6px;}}
                 .rx-line-row.active-line{{background:#e6f4f1;border-bottom:1.5px solid #14b8a6;}}
-                .med-inp{{flex:1;min-width:140px;background:transparent;border:none;border-bottom:1px dashed #94a3b8;font-size:14px;font-weight:700;padding:3px 5px;outline:none;color:#0f172a;}}
-                .med-inp::placeholder{{color:#cbd5e1;font-weight:400;opacity:1;}}
-                .badge{{background:#f1f5f9;border:1px solid #94a3b8;font-size:11.5px;font-weight:700;padding:3px 7px;border-radius:6px;}}
-                .days-inp{{width:52px;background:#f1f5f9;border:1px solid #94a3b8;font-size:11.5px;font-weight:700;padding:3px 4px;border-radius:6px;text-align:center;}}
-                .add-btn{{margin-top:6px;background:#f0fdfa;border:1px dashed #0f766e;color:#0f766e;font-size:12.5px;font-weight:800;padding:5px 12px;border-radius:8px;cursor:pointer;}}
+                .med-inp{{flex:1;min-width:120px;background:transparent;border:none;border-bottom:1px dashed #94a3b8;font-size:13px;font-weight:700;padding:2px 4px;outline:none;color:#0f172a;}}
+                .badge{{background:#f1f5f9;border:1px solid #94a3b8;font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px;}}
+                .days-inp{{width:44px;background:#f1f5f9;border:1px solid #94a3b8;font-size:11px;font-weight:700;padding:2px 3px;border-radius:5px;text-align:center;}}
+                .add-btn{{margin-top:4px;background:#f0fdfa;border:1px dashed #0f766e;color:#0f766e;font-size:12px;font-weight:800;padding:4px 10px;border-radius:7px;cursor:pointer;}}
                 .drop-item:hover{{background:#f0fdfa;color:#0f766e;}}
             </style></head><body>
                 <div class="rx-top-bar">
-                    <div class="rx-bar-row" style="justify-content:space-between;border-bottom:1px dashed #99f6e4;padding-bottom:6px;">
-                        <span class="rx-grp-lbl">Quick Medicine Pick (A–Z) [{len(get_medicine_list())}]:</span>
-                        <div style="position:relative;flex:1;max-width:360px;">
-                            <input type="text" id="medSearch" placeholder="Type letter or name (e.g. Dolo, Pan, A...)..." autocomplete="off" style="width:100%;border:1.5px solid #0f766e;border-radius:7px;padding:5px 9px;font-size:13px;font-weight:700;" />
-                            <div id="medDrop" style="display:none;position:absolute;top:33px;left:0;right:0;max-height:190px;overflow-y:auto;background:#fff;border:1.5px solid #0f766e;border-radius:7px;z-index:9999;box-shadow:0 6px 16px rgba(0,0,0,0.15);"></div>
+                    <div class="rx-bar-row" style="justify-content:space-between;border-bottom:1px dashed #99f6e4;padding-bottom:4px;">
+                        <span class="rx-grp-lbl">Quick Pick ({len(get_medicine_list())}):</span>
+                        <div style="position:relative;flex:1;max-width:300px;">
+                            <input type="text" id="medSearch" placeholder="Type letter/name (Dolo, Pan...)" autocomplete="off" style="width:100%;border:1.5px solid #0f766e;border-radius:6px;padding:4px 8px;font-size:12.5px;font-weight:700;" />
+                            <div id="medDrop" style="display:none;position:absolute;top:30px;left:0;right:0;max-height:170px;overflow-y:auto;background:#fff;border:1.5px solid #0f766e;border-radius:6px;z-index:9999;box-shadow:0 6px 16px rgba(0,0,0,0.15);"></div>
                         </div>
                     </div>
                     <div class="rx-bar-row">
-                        <span class="rx-grp-lbl">Dosage:</span>
-                        <div id="dosageRadios" style="display:inline-flex;flex-wrap:wrap;gap:4px;"></div>
-                        <div style="margin-left:auto;display:inline-flex;align-items:center;gap:4px;background:#fff;border:1.5px solid #0f766e;border-radius:7px;padding:2px 7px;">
-                            <input type="number" id="commonDays" min="1" max="90" value="5" style="width:36px;border:none;font-weight:800;text-align:center;" />
-                            <span style="font-size:12px;font-weight:800;color:#0f766e;">Days</span>
+                        <span class="rx-grp-lbl">Dose:</span>
+                        <div id="dosageRadios" style="display:inline-flex;flex-wrap:wrap;gap:3px;"></div>
+                        <div style="margin-left:auto;display:inline-flex;align-items:center;gap:3px;background:#fff;border:1.5px solid #0f766e;border-radius:6px;padding:1px 6px;">
+                            <input type="number" id="commonDays" min="1" max="90" value="5" style="width:32px;border:none;font-weight:800;text-align:center;" />
+                            <span style="font-size:11px;font-weight:800;color:#0f766e;">d</span>
                         </div>
                     </div>
                     <div class="rx-bar-row">
-                        <span class="rx-grp-lbl">Timing / Route:</span>
-                        <div id="timingRadios" style="display:inline-flex;flex-wrap:wrap;gap:4px;"></div>
+                        <span class="rx-grp-lbl">Time:</span>
+                        <div id="timingRadios" style="display:inline-flex;flex-wrap:wrap;gap:3px;"></div>
                     </div>
                 </div>
                 <div id="linesWrap"></div>
-                <button type="button" class="add-btn" onclick="addLine()">+ Add Medicine Line</button>
+                <button type="button" class="add-btn" onclick="addLine()">+ Add Line</button>
                 <script>
                 const DOSAGE_OPTS = ["1-1-1","1-0-1","1-0-0","0-0-1","0-1-0","STAT"];
                 const TIMING_OPTS = ["After Food","Before Food","IM","IV","IM / IV","SOS"];
@@ -1328,9 +1329,6 @@ if is_doctor_desk:
                             inp.dispatchEvent(new Event("change",{{bubbles:true}}));
                         }}
                     }}catch(e){{}}
-                }}
-                function resizeFrame(){{
-                    try{{ if(window.frameElement){{ const h = Math.max(270, document.body.scrollHeight + 10); window.frameElement.style.height = h + "px"; }} }}catch(e){{}}
                 }}
                 function renderRadios(){{
                     const cur = state.lines[activeIdx] || {{}};
@@ -1373,18 +1371,17 @@ if is_doctor_desk:
                         const row = document.createElement("div");
                         row.className = "rx-line-row" + (idx===activeIdx?" active-line":"");
                         row.onclick = () => {{ if(activeIdx !== idx) setActiveRow(idx); }};
-                        const num = document.createElement("span"); num.textContent = (idx+1)+"."; num.style.cssText="font-weight:800;color:#0f766e;width:20px;";
-                        const inp = document.createElement("input"); inp.className="med-inp"; inp.placeholder="Type Medicine / Inj Name..."; inp.value=line.name||"";
+                        const num = document.createElement("span"); num.textContent = (idx+1)+"."; num.style.cssText="font-weight:800;color:#0f766e;width:18px;";
+                        const inp = document.createElement("input"); inp.className="med-inp"; inp.placeholder="Medicine / Inj Name..."; inp.value=line.name||"";
                         inp.onfocus = () => {{ if(activeIdx !== idx) setActiveRow(idx); }};
                         inp.oninput = (e) => {{ state.lines[idx].name = e.target.value; syncParent(); }};
-                        const dBadge = document.createElement("span"); dBadge.className="badge"; dBadge.textContent=[line.ml,line.dosage].filter(Boolean).join(" · ")||"Dosage";
-                        const tBadge = document.createElement("span"); tBadge.className="badge"; tBadge.textContent=line.food||"Timing";
+                        const dBadge = document.createElement("span"); dBadge.className="badge"; dBadge.textContent=[line.ml,line.dosage].filter(Boolean).join("·")||"Dose";
+                        const tBadge = document.createElement("span"); tBadge.className="badge"; tBadge.textContent=line.food||"Time";
                         const cDays = document.createElement("input"); cDays.className="days-inp"; cDays.placeholder=(state.days||5)+"d"; cDays.value=line.custom_days||"";
                         cDays.oninput = (e) => {{ state.lines[idx].custom_days = e.target.value; syncParent(); }};
                         row.append(num, inp, dBadge, tBadge, cDays);
                         wrap.appendChild(row);
                     }});
-                    resizeFrame();
                 }}
                 function renderAll(){{ renderRadios(); renderLines(); }}
                 function addLine(){{ state.lines.push({{name:"",dosage:"",food:"",ml:"",custom_days:""}}); activeIdx=state.lines.length-1; renderAll(); syncParent(); }}
@@ -1397,7 +1394,7 @@ if is_doctor_desk:
                     matches.slice(0, 120).forEach(m => {{
                         const div = document.createElement("div");
                         div.className = "drop-item";
-                        div.style.cssText="padding:6px 10px;font-size:12.5px;font-weight:700;cursor:pointer;border-bottom:1px solid #e2e8f0;";
+                        div.style.cssText="padding:5px 9px;font-size:12px;font-weight:700;cursor:pointer;border-bottom:1px solid #e2e8f0;";
                         div.textContent = m;
                         div.onmousedown = (ev) => {{
                             ev.preventDefault();
@@ -1408,7 +1405,7 @@ if is_doctor_desk:
                         }};
                         drop.appendChild(div);
                     }});
-                    drop.style.display = matches.length ? "block" : "none"; resizeFrame();
+                    drop.style.display = matches.length ? "block" : "none";
                 }}
                 sInp.onfocus = () => showMatches(sInp.value);
                 sInp.oninput = (e) => showMatches(e.target.value);
@@ -1416,18 +1413,15 @@ if is_doctor_desk:
                 renderAll();
                 </script>
             </body></html>
-            """, height=280, scrolling=False)
-        with right_adv:
-            st.markdown('<div class="rx-vertical-split">', unsafe_allow_html=True)
-            st.markdown("#### 📝 Advice")
-            advice_notes = st.text_area("Advice", height=220, placeholder="• CBC, RBS\n• Review after 5 days", key=f"d_adv_{rx_key}", label_visibility="collapsed")
-            st.markdown('</div>', unsafe_allow_html=True)
+            """, height=265, scrolling=False)
 
-        fc1, fc2 = st.columns([1.5, 2.0])
-        with fc1:
-            print_sub = st.form_submit_button("🖨️ Print Rx", use_container_width=True)
-        with fc2:
-            fwd_sub = st.form_submit_button("💊 Forward to Pharmacy Desk", type="primary", use_container_width=True)
+            advice_notes = st.text_area("Advice", height=54, placeholder="• CBC, RBS • Review after 5 days", key=f"d_adv_{rx_key}")
+
+            fc1, fc2 = st.columns([1.2, 1.8])
+            with fc1:
+                print_sub = st.form_submit_button("🖨️ Print Rx", use_container_width=True)
+            with fc2:
+                fwd_sub = st.form_submit_button("💊 Forward to Pharmacy", type="primary", use_container_width=True)
 
     def _build_clean_meds(raw_json):
         try:
@@ -1501,6 +1495,23 @@ if is_doctor_desk:
             disp_time=datetime.now(IST).strftime("%I:%M %p"),
             sign_name=DOCTOR_SIGN_NAME,
         )
+
+
+
+    with col_preview:
+        if st.session_state.get("doc_print_preview"):
+            auto_pr = bool(st.session_state.pop("_auto_trigger_print", False))
+            render_letterhead_prescription_print(st.session_state["doc_print_preview"], auto_print=auto_pr)
+            if st.button("🧹 New Blank Preview", key="clear_pr_prev_btn"):
+                st.session_state.pop("doc_print_preview", None)
+                st.rerun()
+        else:
+            render_live_doctor_preview(
+                token_no=next_tok,
+                disp_date=today_ist().strftime("%d-%m-%Y"),
+                disp_time=datetime.now(IST).strftime("%I:%M %p"),
+                sign_name=DOCTOR_SIGN_NAME,
+            )
 
     # -------------------------------------------------------------------------
     # LATEST PRESCRIPTION EDIT / REPRINT ONLY + 1-MONTH READ-ONLY HISTORY
