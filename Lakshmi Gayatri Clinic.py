@@ -490,8 +490,8 @@ def _build_letterhead_html(rx: dict, auto_print: bool = False, show_print_btn: b
     rbs_disp = html.escape(_fmt_vital(rx.get("rbs", ""), "mg/dL"))
 
     diag_html = html.escape(str(rx.get("diagnosis", "") or "").strip()).replace("\\n", "<br>") or "&nbsp;"
-comp_html = html.escape(str(rx.get("complaints", "") or "").strip()).replace("\\n", "<br>") or "&nbsp;"
-advice_html = html.escape(str(rx.get("advice_notes", "") or "").strip()).replace("\\n", "<br>")
+    comp_html = html.escape(str(rx.get("complaints", "") or "").strip()).replace("\\n", "<br>") or "&nbsp;"
+    advice_html = html.escape(str(rx.get("advice_notes", "") or "").strip()).replace("\\n", "<br>")
 
     btn_html = (
         '<div class="no-print" style="display:flex; justify-content:flex-end; margin-top:14px;">'
