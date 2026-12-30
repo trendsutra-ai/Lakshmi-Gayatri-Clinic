@@ -834,48 +834,47 @@ def get_next_token_today(rx_records: list, today_str: str) -> int:
     return (max(today_tokens) + 1) if today_tokens else 1
 
 def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, sign_name: str):
-    """Real-time live prescription preview updating instantaneously in browser JS."""
+    """Instant postMessage + DOM live prescription preview with zero lag."""
     live_html = f"""
     <!DOCTYPE html>
     <html>
     <head>
     <meta charset="utf-8">
     <style>
-        body {{ font-family: Arial, sans-serif; margin: 0; padding: 8px; color: #000000; background: #f8fafc; }}
-        .sheet-wrap {{ max-width: 820px; margin: auto; color: #000000; padding-top: 10mm; padding-bottom: 10mm; }}
+        body {{ font-family: Arial, sans-serif; margin: 0; padding: 6px; color: #000000; background: #ffffff; }}
+        .sheet-wrap {{ max-width: 820px; margin: auto; color: #000000; padding: 6px 8px; }}
         .meta {{
-            display: flex; justify-content: space-between; font-size: 13px;
-            padding: 7px 10px; border: 1.5px solid #000000; border-radius: 6px;
-            margin-bottom: 8px; flex-wrap: wrap; gap: 6px;
+            display: flex; justify-content: space-between; font-size: 12.5px;
+            padding: 6px 9px; border: 1.5px solid #000000; border-radius: 6px;
+            margin-bottom: 6px; flex-wrap: wrap; gap: 6px;
         }}
         .vitals {{
-            background: #f8fafc; padding: 7px 10px; border-radius: 6px;
-            font-size: 12.5px; margin-bottom: 8px; border: 1.5px solid #475569;
+            background: #f8fafc; padding: 6px 9px; border-radius: 6px;
+            font-size: 12px; margin-bottom: 6px; border: 1.2px solid #475569;
         }}
         .clinical-box {{
             border: 1px solid #94a3b8; border-radius: 6px;
-            padding: 7px 10px; margin-bottom: 10px; font-size: 13px;
+            padding: 6px 9px; margin-bottom: 8px; font-size: 12.5px;
         }}
-        .clinical-row {{ margin-bottom: 5px; padding-bottom: 4px; border-bottom: 1px dashed #cbd5e1; }}
+        .clinical-row {{ margin-bottom: 4px; padding-bottom: 3px; border-bottom: 1px dashed #cbd5e1; }}
         .clinical-row:last-child {{ margin-bottom: 0; padding-bottom: 0; border-bottom: none; }}
-        .clinical-lbl {{ font-size: 11.5px; font-weight: 800; text-transform: uppercase; margin-bottom: 2px; }}
-        .split {{ display: flex; min-height: 210px; padding-top: 6px; }}
-        .left-rx {{ width: 80%; padding-right: 10px; }}
-        .right-adv {{ width: 20%; border-left: 1px solid #94a3b8; padding-left: 10px; }}
-        table {{ width: 100%; border-collapse: collapse; font-size: 13px; }}
+        .clinical-lbl {{ font-size: 11px; font-weight: 800; text-transform: uppercase; margin-bottom: 1px; }}
+        .split {{ display: flex; min-height: 190px; padding-top: 4px; }}
+        .left-rx {{ width: 78%; padding-right: 8px; }}
+        .right-adv {{ width: 22%; border-left: 1px solid #94a3b8; padding-left: 8px; }}
+        table {{ width: 100%; border-collapse: collapse; font-size: 12.5px; }}
         thead tr {{ border-bottom: 1.5px solid #000000; }}
-        th {{ text-align: left; padding: 5px 4px; font-size: 12px; font-weight: 800; }}
-        .sign-area {{ margin-top: 42px; display: flex; justify-content: flex-end; page-break-inside: avoid; }}
+        th {{ text-align: left; padding: 4px 3px; font-size: 11.5px; font-weight: 800; }}
+        .sign-area {{ margin-top: 28px; display: flex; justify-content: flex-end; page-break-inside: avoid; }}
         .sign-box {{
-            border-top: 1.2px solid #000000; padding-top: 5px; min-width: 210px;
-            text-align: center; font-size: 13.5px; font-weight: 800;
+            border-top: 1.2px solid #000000; padding-top: 4px; min-width: 190px;
+            text-align: center; font-size: 13px; font-weight: 800;
         }}
         @page {{ size: A4; margin: 0; }}
-        @media print {{ .no-print {{ display: none !important; }} body {{ padding: 0; }} }}
+        @media print {{ body {{ padding: 0; }} }}
     </style>
     </head>
     <body>
-        
         <div class="sheet-wrap">
             <div class="meta">
                 <div><strong>Patient:</strong> <span id="lp_name">—</span> &nbsp;|&nbsp; <strong>Age/Sex:</strong> <span id="lp_age">—</span> / <span id="lp_sex">Male</span></div>
@@ -890,29 +889,30 @@ def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, si
             </div>
             <div class="split">
                 <div class="left-rx">
-                    <div style="font-size:17px; font-weight:800; margin-bottom:6px;">℞</div>
+                    <div style="font-size:16px; font-weight:800; margin-bottom:4px;">℞</div>
                     <table>
                         <thead>
                             <tr>
                                 <th style="width:7%;">No.</th>
-                                <th style="width:46%;">Medicine / Inj Name</th>
+                                <th style="width:45%;">Medicine / Inj Name</th>
                                 <th style="width:22%;">Dosage</th>
-                                <th style="width:25%;" id="lp_timing_hdr">5 Days · Timing</th>
+                                <th style="width:26%;" id="lp_timing_hdr">5 Days · Timing</th>
                             </tr>
                         </thead>
                         <tbody id="lp_meds_body"></tbody>
                     </table>
                 </div>
                 <div class="right-adv">
-                    <div style="font-size:13.5px; font-weight:800; margin-bottom:6px; text-decoration:underline;">Advice</div>
-                    <div style="font-size:12.5px; line-height:1.45;" id="lp_adv"></div>
+                    <div style="font-size:13px; font-weight:800; margin-bottom:4px; text-decoration:underline;">Advice</div>
+                    <div style="font-size:12px; line-height:1.4;" id="lp_adv"></div>
                 </div>
             </div>
             <div class="sign-area">
-                <div class="sign-box">{html.escape(sign_name)}<br><span style="font-size:11px;font-weight:600;">Signature</span></div>
+                <div class="sign-box">{html.escape(sign_name)}<br><span style="font-size:10.5px;font-weight:600;">Signature</span></div>
             </div>
         </div>
         <script>
+        let latestRxPayload = {{ days: 5, lines: [] }};
         function esc(s) {{
             return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
         }}
@@ -931,9 +931,40 @@ def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, si
         function readParentSex() {{
             try {{
                 const doc = window.parent.document;
-                const box = doc.querySelector('[data-baseweb="select"]');
-                return box ? (box.innerText || "Male").trim().split("\n")[0] : "Male";
+                const sel = doc.querySelector('div[data-testid="stSelectbox"]');
+                if (!sel) return "Male";
+                const txt = (sel.innerText || "").trim();
+                if (txt.includes("Female")) return "Female";
+                if (txt.includes("Other")) return "Other";
+                return "Male";
             }} catch(e) {{ return "Male"; }}
+        }}
+        function renderMedsTable(parsed) {{
+            const cDays = parseInt(parsed.days || 5, 10) || 5;
+            const cDaysHdr = cDays === 1 ? "1 Day" : (cDays + " Days");
+            document.getElementById("lp_timing_hdr").textContent = cDaysHdr + " · Timing";
+            const tbody = document.getElementById("lp_meds_body");
+            let rowsHtml = "";
+            let idx = 0;
+            (parsed.lines || []).forEach(line => {{
+                const nm = String(line.name || "").trim();
+                if (!nm) return;
+                idx += 1;
+                let dos = String(line.dosage || "").trim();
+                const ml = String(line.ml || "").trim();
+                if (ml && !dos.includes(ml)) dos = dos ? (ml + " · " + dos) : ml;
+                const cd = String(line.custom_days || "").replace(/\D/g, "");
+                const dStr = cd ? (parseInt(cd, 10) === 1 ? "1 Day" : (parseInt(cd, 10) + " Days")) : (dos.toUpperCase() === "STAT" ? "1 Day" : cDaysHdr);
+                const food = String(line.food || "").trim();
+                const timingCell = (dStr && dStr !== cDaysHdr && dos.toUpperCase() !== "STAT" && food) ? (food + " (" + dStr + ")") : food;
+                rowsHtml += '<tr>' +
+                    '<td style="padding:5px 3px;">' + idx + '.</td>' +
+                    '<td style="padding:5px 3px; font-weight:700;">' + esc(nm) + '</td>' +
+                    '<td style="padding:5px 3px;">' + esc(dos) + '</td>' +
+                    '<td style="padding:5px 3px;">' + esc(timingCell) + '</td>' +
+                '</tr>';
+            }});
+            tbody.innerHTML = rowsHtml;
         }}
         function updateLivePreview() {{
             const ptName = readParentVal("Patient Name*").trim();
@@ -959,42 +990,25 @@ def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, si
             document.getElementById("lp_adv").innerHTML = adv ? esc(adv).replace(/\n/g, "<br>") : "";
 
             const rxRaw = readParentVal("RX_DATA_SYNC");
-            let parsed = {{ days: 5, lines: [] }};
-            try {{ if (rxRaw) parsed = JSON.parse(rxRaw); }} catch(e) {{}}
-            const cDays = parseInt(parsed.days || 5, 10) || 5;
-            const cDaysHdr = cDays === 1 ? "1 Day" : (cDays + " Days");
-            document.getElementById("lp_timing_hdr").textContent = cDaysHdr + " · Timing";
-
-            const tbody = document.getElementById("lp_meds_body");
-            let rowsHtml = "";
-            let idx = 0;
-            (parsed.lines || []).forEach(line => {{
-                const nm = String(line.name || "").trim();
-                if (!nm) return;
-                idx += 1;
-                let dos = String(line.dosage || "").trim();
-                const ml = String(line.ml || "").trim();
-                if (ml && !dos.includes(ml)) dos = dos ? (ml + " · " + dos) : ml;
-                const cd = String(line.custom_days || "").replace(/\D/g, "");
-                const dStr = cd ? (parseInt(cd, 10) === 1 ? "1 Day" : (parseInt(cd, 10) + " Days")) : (dos.toUpperCase() === "STAT" ? "1 Day" : cDaysHdr);
-                const food = String(line.food || "").trim();
-                const timingCell = (dStr && dStr !== cDaysHdr && dos.toUpperCase() !== "STAT" && food) ? (food + " (" + dStr + ")") : food;
-                rowsHtml += '<tr>' +
-                    '<td style="padding:6px 4px;">' + idx + '.</td>' +
-                    '<td style="padding:6px 4px; font-weight:700;">' + esc(nm) + '</td>' +
-                    '<td style="padding:6px 4px;">' + esc(dos) + '</td>' +
-                    '<td style="padding:6px 4px;">' + esc(timingCell) + '</td>' +
-                '</tr>';
-            }});
-            tbody.innerHTML = rowsHtml;
+            if (rxRaw) {{
+                try {{ latestRxPayload = JSON.parse(rxRaw); }} catch(e) {{}}
+            }}
+            renderMedsTable(latestRxPayload);
         }}
-        setInterval(updateLivePreview, 250);
+        window.addEventListener("message", function(ev) {{
+            const d = ev && ev.data;
+            if (d && d.type === "LG_RX_LIVE" && d.payload) {{
+                latestRxPayload = d.payload;
+                updateLivePreview();
+            }}
+        }});
+        setInterval(updateLivePreview, 120);
         updateLivePreview();
         </script>
     </body>
     </html>
     """
-    components.html(live_html, height=520, scrolling=True)
+    components.html(live_html, height=560, scrolling=True)
 
 def render_letterhead_prescription_print(rx: dict, auto_print: bool = False):
     meds = _parse_medicines_list(rx.get("medicines_json", "[]"))
@@ -1320,6 +1334,7 @@ if is_doctor_desk:
                 try {{ const d = JSON.parse(atob("{safe_b64}")); if(d && Array.isArray(d.lines)) state = d; }} catch(e){{}}
                 let activeIdx = 0;
                 function syncParent(){{
+                    try{{ window.parent.postMessage({{type:"LG_RX_LIVE", payload:state}}, "*"); }}catch(e){{}}
                     try{{
                         const inp = window.parent.document.querySelector('input[aria-label="RX_DATA_SYNC"]');
                         if(inp){{
@@ -1417,11 +1432,8 @@ if is_doctor_desk:
 
             advice_notes = st.text_area("Advice", height=54, placeholder="• CBC, RBS • Review after 5 days", key=f"d_adv_{rx_key}")
 
-            fc1, fc2 = st.columns([1.2, 1.8])
-            with fc1:
-                print_sub = st.form_submit_button("🖨️ Print Rx", use_container_width=True)
-            with fc2:
-                fwd_sub = st.form_submit_button("💊 Forward to Pharmacy", type="primary", use_container_width=True)
+            print_sub = False
+            fwd_sub = st.form_submit_button("💊 Forward to Pharmacy", type="primary", use_container_width=True)
 
     def _build_clean_meds(raw_json):
         try:
@@ -1481,28 +1493,11 @@ if is_doctor_desk:
         post_backend_async({"action": "doctor_forward_pharmacy" if is_fwd else "save_prescription", **new_rx})
         st.rerun()
 
-    # Live preview or printed slip
-    if st.session_state.get("doc_print_preview"):
-        auto_pr = bool(st.session_state.pop("_auto_trigger_print", False))
-        render_letterhead_prescription_print(st.session_state["doc_print_preview"], auto_print=auto_pr)
-        if st.button("🧹 New Blank Preview", key="clear_pr_prev_btn"):
-            st.session_state.pop("doc_print_preview", None)
-            st.rerun()
-    else:
-        render_live_doctor_preview(
-            token_no=next_tok,
-            disp_date=today_ist().strftime("%d-%m-%Y"),
-            disp_time=datetime.now(IST).strftime("%I:%M %p"),
-            sign_name=DOCTOR_SIGN_NAME,
-        )
-
-
-
     with col_preview:
         if st.session_state.get("doc_print_preview"):
             auto_pr = bool(st.session_state.pop("_auto_trigger_print", False))
             render_letterhead_prescription_print(st.session_state["doc_print_preview"], auto_print=auto_pr)
-            if st.button("🧹 New Blank Preview", key="clear_pr_prev_btn"):
+            if st.button("🧹 New Blank Preview", key="clear_pr_prev_btn", use_container_width=True):
                 st.session_state.pop("doc_print_preview", None)
                 st.rerun()
         else:
@@ -1512,6 +1507,38 @@ if is_doctor_desk:
                 disp_time=datetime.now(IST).strftime("%I:%M %p"),
                 sign_name=DOCTOR_SIGN_NAME,
             )
+            if st.button("🖨️ Print Rx", key="side_print_rx_btn", type="primary", use_container_width=True):
+                clean_meds, c_days_str = _build_clean_meds(st.session_state.get(f"rx_sync_{rx_key}", ""))
+                pt_val = str(st.session_state.get(f"d_pt_{rx_key}", "") or "").strip() or f"Patient #{next_tok}"
+                new_rx = {
+                    "entry_id": f"RX-{today_s.replace('-', '')}-{next_tok}",
+                    "token_no": next_tok,
+                    "date": today_s,
+                    "patient_name": pt_val,
+                    "age": str(st.session_state.get(f"d_age_{rx_key}", "") or "").strip(),
+                    "gender": str(st.session_state.get(f"d_sex_{rx_key}", "Male") or "Male"),
+                    "doctor_name": str(st.session_state.get(f"d_doc_{rx_key}", DOCTOR_NAME) or DOCTOR_NAME).strip(),
+                    "bp": str(st.session_state.get(f"d_bp_{rx_key}", "") or "").strip(),
+                    "temp": str(st.session_state.get(f"d_tmp_{rx_key}", "") or "").strip(),
+                    "pulse_spo2": str(st.session_state.get(f"d_pls_{rx_key}", "") or "").strip(),
+                    "rbs": str(st.session_state.get(f"d_rbs_{rx_key}", "") or "").strip(),
+                    "diagnosis": str(st.session_state.get(f"d_diag_{rx_key}", "") or "").strip(),
+                    "complaints": str(st.session_state.get(f"d_comp_{rx_key}", "") or "").strip(),
+                    "common_days": c_days_str,
+                    "medicines_json": clean_meds,
+                    "advice_notes": str(st.session_state.get(f"d_adv_{rx_key}", "") or "").strip(),
+                    "status": "PRINTED",
+                    "created_at": now_ist_str(),
+                    "updated_at": now_ist_str(),
+                }
+                st.session_state["clinic_rx_list"] = rx_list + [new_rx]
+                st.session_state["latest_rx_id"] = new_rx["entry_id"]
+                st.session_state["_doc_fver"] = fver + 1
+                st.session_state["doc_print_preview"] = new_rx
+                st.session_state["_auto_trigger_print"] = True
+                st.session_state["_doc_msg"] = f"🖨️ Token #{next_tok} ({pt_val}) printed & saved! Form reset."
+                post_backend_async({"action": "save_prescription", **new_rx})
+                st.rerun()
 
     # -------------------------------------------------------------------------
     # LATEST PRESCRIPTION EDIT / REPRINT ONLY + 1-MONTH READ-ONLY HISTORY
