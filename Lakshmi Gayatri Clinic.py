@@ -1508,7 +1508,8 @@ if is_doctor_desk:
                 sign_name=DOCTOR_SIGN_NAME,
             )
             if st.button("🖨️ Print Rx", key="side_print_rx_btn", type="primary", use_container_width=True):
-                clean_meds, c_days_str = _build_clean_meds(st.session_state.get(f"rx_sync_{rx_key}", ""))
+                raw_sync = st.session_state.get(f"rx_sync_{rx_key}", "") or st.session_state.get("_last_live_rx_json", "")
+                clean_meds, c_days_str = _build_clean_meds(raw_sync)
                 pt_val = str(st.session_state.get(f"d_pt_{rx_key}", "") or "").strip() or f"Patient #{next_tok}"
                 new_rx = {
                     "entry_id": f"RX-{today_s.replace('-', '')}-{next_tok}",
@@ -1541,82 +1542,107 @@ if is_doctor_desk:
                 st.rerun()
 
     # -------------------------------------------------------------------------
-    # LATEST PRESCRIPTION EDIT / REPRINT ONLY + 1-MONTH READ-ONLY HISTORY
+    # 1-MONTH PRESCRIPTION HISTORY WITH CHECKBOX SELECT -> EDIT / REPRINT / DELETE
     # -------------------------------------------------------------------------
     cutoff_30 = (today_ist() - timedelta(days=30)).strftime("%Y-%m-%d")
     month_rx = [r for r in st.session_state["clinic_rx_list"] if normalize_iso_date(r.get("date", "")) >= cutoff_30]
 
-    if month_rx:
-        latest_rx = month_rx[-1]
-        with st.expander(f"✏️ Edit & Reprint Latest Prescription Only (#{latest_rx.get('token_no', '')} — {latest_rx.get('patient_name', '')})", expanded=False):
-            ed_pt = st.text_input("Patient Name", value=str(latest_rx.get("patient_name", "")), key="ed_lat_pt")
-            ed_diag = st.text_area("Diagnosis", value=str(latest_rx.get("diagnosis", "")), height=60, key="ed_lat_diag")
-            ed_comp = st.text_area("Complaints", value=str(latest_rx.get("complaints", "")), height=60, key="ed_lat_comp")
+    st.markdown(f"#### Prescription History (Last 1 Month — {len(month_rx)})")
+    search_pt = st.text_input("Search patient in 1-month history", placeholder="Type patient name...", key="doc_hist_search").strip().lower()
+    filtered_rx = list(reversed([r for r in month_rx if not search_pt or search_pt in str(r.get("patient_name", "")).lower()]))
 
-            cur_meds = _parse_medicines_list(latest_rx.get("medicines_json", []))
-            med_options = get_medicine_list()
-            updated_meds = []
-            st.markdown("**Edit Medicines in Latest Prescription:**")
-            for idx, m in enumerate(cur_meds):
-                mc1, mc2, mc3, mc4 = st.columns([2.5, 1.1, 1.1, 0.9])
-                cur_nm = str(m.get("name", "")).strip()
-                choices = ([cur_nm] if cur_nm and cur_nm not in med_options else []) + med_options
-                with mc1:
-                    sel_nm = st.selectbox(f"Med {idx+1}", choices, index=choices.index(cur_nm) if cur_nm in choices else 0, key=f"ed_m_nm_{idx}")
-                with mc2:
-                    sel_ds = st.text_input(f"Dosage {idx+1}", value=str(m.get("dosage", "")), key=f"ed_m_ds_{idx}")
-                with mc3:
-                    sel_fd = st.text_input(f"Timing {idx+1}", value=str(m.get("food", "")), key=f"ed_m_fd_{idx}")
-                with mc4:
-                    sel_dy = st.text_input(f"Days {idx+1}", value=str(m.get("days", "")), key=f"ed_m_dy_{idx}")
-                if sel_nm.strip():
-                    updated_meds.append({"name": sel_nm.strip(), "dosage": sel_ds.strip(), "food": sel_fd.strip(), "days": sel_dy.strip()})
+    selected_rx_id = None
+    if filtered_rx:
+        hdr_cols = st.columns([0.55, 1.05, 0.75, 1.7, 1.0, 1.3, 2.5, 1.15])
+        headers = ["Select", "Date", "Token", "Patient", "Age/Sex", "Diagnosis", "Medicines", "Status"]
+        for hc, htxt in zip(hdr_cols, headers):
+            hc.markdown(f"**{htxt}**")
 
-            ed_adv = st.text_area("Advice", value=str(latest_rx.get("advice_notes", "")), height=60, key="ed_lat_adv")
-            eb1, eb2 = st.columns(2)
-            with eb1:
-                save_lat = st.button("💾 Save & Reprint Latest Rx", type="primary", key="save_lat_btn", use_container_width=True)
-            with eb2:
-                del_lat = st.button("🗑️ Delete Latest Rx", key="del_lat_btn", use_container_width=True)
+        checked_ids = []
+        for idx, r in enumerate(filtered_rx):
+            rid = str(r.get("entry_id", f"row_{idx}"))
+            row_cols = st.columns([0.55, 1.05, 0.75, 1.7, 1.0, 1.3, 2.5, 1.15])
+            is_chk = row_cols[0].checkbox("", key=f"hist_chk_{rid}_{idx}", label_visibility="collapsed")
+            if is_chk:
+                checked_ids.append(rid)
+            row_cols[1].write(format_ddmmyyyy(r.get("date", "")))
+            row_cols[2].write(f"#{r.get('token_no', '')}")
+            row_cols[3].write(str(r.get("patient_name", "")))
+            row_cols[4].write(f"{r.get('age', '')}/{r.get('gender', '')}")
+            row_cols[5].write(str(r.get("diagnosis", "") or "—"))
+            row_cols[6].write(_format_rx_summary_text(r.get("medicines_json", [])))
+            row_cols[7].write(str(r.get("status", "")))
 
-            if save_lat:
-                latest_rx["patient_name"] = ed_pt.strip() or latest_rx.get("patient_name", "")
-                latest_rx["diagnosis"] = ed_diag.strip()
-                latest_rx["complaints"] = ed_comp.strip()
-                latest_rx["medicines_json"] = updated_meds
-                latest_rx["advice_notes"] = ed_adv.strip()
-                latest_rx["updated_at"] = now_ist_str()
-                st.session_state["doc_print_preview"] = latest_rx
-                st.session_state["_auto_trigger_print"] = True
-                post_backend_async({"action": "update_prescription", **latest_rx})
-                st.success("Latest prescription updated & sent to print!")
-                st.rerun()
+        if len(checked_ids) > 1:
+            st.info("Multiple rows ticked — showing the latest ticked prescription below.")
+        if checked_ids:
+            selected_rx_id = checked_ids[-1]
 
-            if del_lat:
-                del_id = str(latest_rx.get("entry_id", ""))
-                st.session_state["clinic_rx_list"] = [
-                    r for r in st.session_state["clinic_rx_list"]
-                    if str(r.get("entry_id", "")) != del_id
-                ]
-                if str((st.session_state.get("doc_print_preview") or {}).get("entry_id", "")) == del_id:
-                    st.session_state.pop("doc_print_preview", None)
-                post_backend_async({"action": "delete_prescription", "entry_id": del_id})
-                st.success("Latest prescription deleted.")
-                st.rerun()
+    if selected_rx_id:
+        target_rx = next((r for r in st.session_state["clinic_rx_list"] if str(r.get("entry_id", "")) == selected_rx_id), None)
+        if target_rx:
+            st.markdown("---")
+            st.markdown(f"### 📋 Selected Prescription Display — Token #{target_rx.get('token_no', '')} ({target_rx.get('patient_name', '')})")
+            render_letterhead_prescription_print(target_rx, auto_print=bool(st.session_state.pop("_reprint_auto", False)))
 
-        st.markdown(f"#### Prescription History (Last 1 Month — {len(month_rx)})")
-        search_pt = st.text_input("Search patient in 1-month history", placeholder="Type patient name...", key="doc_hist_search").strip().lower()
-        filtered_rx = [r for r in month_rx if not search_pt or search_pt in str(r.get("patient_name", "")).lower()]
-        rows = [{
-            "Date": format_ddmmyyyy(r.get("date", "")),
-            "Token": f"#{r.get('token_no', '')}",
-            "Patient": r.get("patient_name", ""),
-            "Age/Sex": f"{r.get('age', '')}/{r.get('gender', '')}",
-            "Diagnosis": r.get("diagnosis", "") or "—",
-            "Medicines": _format_rx_summary_text(r.get("medicines_json", [])),
-            "Status": r.get("status", ""),
-        } for r in reversed(filtered_rx)]
-        st.markdown(_build_table(["Date", "Token", "Patient", "Age/Sex", "Diagnosis", "Medicines", "Status"], rows), unsafe_allow_html=True)
+            with st.expander("✏️ Edit Selected Prescription", expanded=True):
+                ed_pt = st.text_input("Patient Name", value=str(target_rx.get("patient_name", "")), key=f"ed_pt_{selected_rx_id}")
+                ed_diag = st.text_area("Diagnosis", value=str(target_rx.get("diagnosis", "")), height=58, key=f"ed_diag_{selected_rx_id}")
+                ed_comp = st.text_area("Complaints", value=str(target_rx.get("complaints", "")), height=58, key=f"ed_comp_{selected_rx_id}")
+
+                cur_meds = _parse_medicines_list(target_rx.get("medicines_json", []))
+                med_options = get_medicine_list()
+                updated_meds = []
+                st.markdown("**Edit Medicines:**")
+                for m_i, m in enumerate(cur_meds):
+                    mc1, mc2, mc3, mc4 = st.columns([2.5, 1.1, 1.1, 0.9])
+                    cur_nm = str(m.get("name", "")).strip()
+                    choices = ([cur_nm] if cur_nm and cur_nm not in med_options else []) + med_options
+                    with mc1:
+                        sel_nm = st.selectbox(f"Med {m_i+1}", choices, index=choices.index(cur_nm) if cur_nm in choices else 0, key=f"ed_nm_{selected_rx_id}_{m_i}")
+                    with mc2:
+                        sel_ds = st.text_input(f"Dosage {m_i+1}", value=str(m.get("dosage", "")), key=f"ed_ds_{selected_rx_id}_{m_i}")
+                    with mc3:
+                        sel_fd = st.text_input(f"Timing {m_i+1}", value=str(m.get("food", "")), key=f"ed_fd_{selected_rx_id}_{m_i}")
+                    with mc4:
+                        sel_dy = st.text_input(f"Days {m_i+1}", value=str(m.get("days", "")), key=f"ed_dy_{selected_rx_id}_{m_i}")
+                    if sel_nm.strip():
+                        updated_meds.append({"name": sel_nm.strip(), "dosage": sel_ds.strip(), "food": sel_fd.strip(), "days": sel_dy.strip()})
+
+                ed_adv = st.text_area("Advice", value=str(target_rx.get("advice_notes", "")), height=58, key=f"ed_adv_{selected_rx_id}")
+                ac1, ac2, ac3 = st.columns(3)
+                with ac1:
+                    save_sel = st.button("💾 Save Changes", type="primary", key=f"save_sel_{selected_rx_id}", use_container_width=True)
+                with ac2:
+                    reprint_sel = st.button("🖨️ Save & Reprint", key=f"reprint_sel_{selected_rx_id}", use_container_width=True)
+                with ac3:
+                    del_sel = st.button("🗑️ Delete", key=f"del_sel_{selected_rx_id}", use_container_width=True)
+
+                if save_sel or reprint_sel:
+                    target_rx["patient_name"] = ed_pt.strip() or target_rx.get("patient_name", "")
+                    target_rx["diagnosis"] = ed_diag.strip()
+                    target_rx["complaints"] = ed_comp.strip()
+                    target_rx["medicines_json"] = updated_meds
+                    target_rx["advice_notes"] = ed_adv.strip()
+                    target_rx["updated_at"] = now_ist_str()
+                    post_backend_async({"action": "update_prescription", **target_rx})
+                    if reprint_sel:
+                        st.session_state["_reprint_auto"] = True
+                        st.success("Saved & triggered print for selected prescription!")
+                    else:
+                        st.success("Changes saved!")
+                    st.rerun()
+
+                if del_sel:
+                    st.session_state["clinic_rx_list"] = [
+                        r for r in st.session_state["clinic_rx_list"]
+                        if str(r.get("entry_id", "")) != selected_rx_id
+                    ]
+                    if str((st.session_state.get("doc_print_preview") or {}).get("entry_id", "")) == selected_rx_id:
+                        st.session_state.pop("doc_print_preview", None)
+                    post_backend_async({"action": "delete_prescription", "entry_id": selected_rx_id})
+                    st.success("Selected prescription deleted.")
+                    st.rerun()
 
 # =============================================================================
 # SECTION 2: PHARMACY DESK (PRINT & DISPENSE ONLY — NO BILLING/PAYMENTS)
