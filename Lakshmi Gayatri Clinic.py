@@ -489,9 +489,12 @@ def _build_letterhead_html(rx: dict, auto_print: bool = False, show_print_btn: b
     pulse_disp = html.escape(str(rx.get("pulse_spo2", "") or "-").strip() or "-")
     rbs_disp = html.escape(_fmt_vital(rx.get("rbs", ""), "mg/dL"))
 
-    diag_html = html.escape(str(rx.get("diagnosis", "") or "").strip()).replace("\\n", "<br>") or "&nbsp;"
-    comp_html = html.escape(str(rx.get("complaints", "") or "").strip()).replace("\\n", "<br>") or "&nbsp;"
-    advice_html = html.escape(str(rx.get("advice_notes", "") or "").strip()).replace("\\n", "<br>")
+    diag_html = html.escape(str(rx.get("diagnosis", "") or "").strip()).replace("
+", "<br>") or "&nbsp;"
+    comp_html = html.escape(str(rx.get("complaints", "") or "").strip()).replace("
+", "<br>") or "&nbsp;"
+    advice_html = html.escape(str(rx.get("advice_notes", "") or "").strip()).replace("
+", "<br>")
 
     btn_html = (
         '<div class="no-print" style="display:flex; justify-content:flex-end; margin-top:14px;">'
@@ -603,18 +606,26 @@ def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, si
         function readParentVal(ariaLabel) {{
             try {{
                 const doc = window.parent.document;
-                const el = doc.querySelector('input[aria-label="' + ariaLabel + '"]') || doc.querySelector('textarea[aria-label="' + ariaLabel + '"]');
-                return el ? (el.value || "") : "";
+                const els = doc.querySelectorAll('input, textarea');
+                for (const el of els) {{
+                    if (el.getAttribute('aria-label') === ariaLabel) return el.value || "";
+                }}
+                return null;
             }} catch(e) {{ return null; }}
         }}
         function readParentSex() {{
             try {{
-                const sel = window.parent.document.querySelector('div[data-testid="stSelectbox"]');
-                if (!sel) return null;
-                const txt = (sel.innerText || "").trim();
-                if (txt.includes("Female")) return "Female";
-                if (txt.includes("Other")) return "Other";
-                return "Male";
+                const doc = window.parent.document;
+                const sels = doc.querySelectorAll('div[data-testid="stSelectbox"]');
+                for (const sel of sels) {{
+                    const lbl = (sel.innerText || "");
+                    if (lbl.startsWith("Sex") || lbl.includes("\nMale") || lbl.includes("\nFemale") || lbl.includes("\nOther")) {{
+                        if (lbl.includes("Female")) return "Female";
+                        if (lbl.includes("Other")) return "Other";
+                        return "Male";
+                    }}
+                }}
+                return null;
             }} catch(e) {{ return null; }}
         }}
         function renderMedsTable(parsed) {{
@@ -778,6 +789,16 @@ if is_doctor_desk:
 
     if st.session_state.get("_doc_msg"):
         st.success(st.session_state.pop("_doc_msg"))
+
+    if st.session_state.get("_last_printed_rx"):
+        _prx = st.session_state["_last_printed_rx"]
+        with st.container(border=True):
+            pc1, pc2 = st.columns([6, 1.4], vertical_alignment="center")
+            pc1.markdown(f"#### 🖨️ Saved Prescription Ready to Print — Token #{_prx.get('token_no','')} ({html.escape(str(_prx.get('patient_name','')))})")
+            if pc2.button("✖ Close", key="close_printed_sheet", use_container_width=True):
+                st.session_state.pop("_last_printed_rx", None)
+                st.rerun()
+            render_letterhead_prescription_print(_prx, auto_print=True)
 
     fver = int(st.session_state.get("_doc_fver", 0))
     rx_key = f"doc_rx_v{fver}"
@@ -1153,8 +1174,8 @@ if is_doctor_desk:
             st.rerun()
         else:
             st.session_state["_doc_fver"] = fver + 1
-            st.session_state["_auto_trigger_print"] = True
-            st.session_state["_doc_msg"] = f"🖨️ Token #{next_tok} ({new_rx['patient_name']}) printed & saved!"
+            st.session_state["_last_printed_rx"] = new_rx
+            st.session_state["_doc_msg"] = f"🖨️ Token #{next_tok} ({new_rx['patient_name']}) saved! Print sheet ready below."
             st.rerun()
 
     # 1-Month History
