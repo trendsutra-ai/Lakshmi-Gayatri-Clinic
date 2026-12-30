@@ -79,7 +79,7 @@ DEFAULT_MEDICINES = [
 ]
 
 # -----------------------------------------------------------------------------
-# 2. CSS & BANNER (v5.2 palette + v4.4 clean layout)
+# 2. CSS & BANNER
 # -----------------------------------------------------------------------------
 st.markdown("""
 <style>
@@ -181,11 +181,6 @@ st.markdown("""
         justify-content: space-between;
         align-items: center;
     }
-    @media print {
-        .no-print, .top-banner, [data-testid="stRadio"], button, .stButton {
-            display: none !important;
-        }
-    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -209,7 +204,7 @@ logo_html = (
 )
 
 # -----------------------------------------------------------------------------
-# 3. SECRETS, AUTH & ZERO-BLOCKING BACKEND SYNC (from v4.4)
+# 3. SECRETS, AUTH & ZERO-BLOCKING BACKEND SYNC
 # -----------------------------------------------------------------------------
 APPS_SCRIPT_URL = st.secrets.get("APPS_SCRIPT_URL", "").strip()
 OWNER_PIN = str(st.secrets.get("OWNER_PIN", "1111")).strip()
@@ -446,7 +441,7 @@ def get_next_token_today(rx_records: list, today_str: str) -> int:
                 pass
     return (max(today_tokens) + 1) if today_tokens else 1
 
-def _build_letterhead_html(rx: dict, auto_print: bool = False, show_print_btn: bool = True, height: int = 620):
+def _build_letterhead_html(rx: dict, auto_print: bool = False, show_print_btn: bool = True, height: int = 560):
     meds = _parse_medicines_list(rx.get("medicines_json", "[]"))
     common_days_hdr = str(rx.get("common_days", "") or "").strip()
     if not common_days_hdr and meds:
@@ -553,7 +548,7 @@ def render_letterhead_prescription_print(rx: dict, auto_print: bool = False):
     _build_letterhead_html(rx, auto_print=auto_print, show_print_btn=True, height=540)
 
 def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, sign_name: str, initial_rx: dict = None):
-    init_json = json.dumps(initial_rx or {"days": 5, "lines": []}).replace("</", "<\\/")
+    init_json = json.dumps(initial_rx or {"days": 5, "lines": [], "auto_print": False}).replace("</", "<\\/")
     live_html = f"""
     <!DOCTYPE html><html><head><meta charset="utf-8"><style>
         body {{ font-family: Arial, sans-serif; margin: 0; padding: 6px; color: #000; background: #ffffff; }}
@@ -570,10 +565,15 @@ def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, si
         table {{ width:100%; border-collapse:collapse; font-size:12.5px; }}
         thead tr {{ border-bottom:1.5px solid #000; }}
         th {{ text-align:left; padding:4px 3px; font-size:11.5px; font-weight:800; }}
+        .print-btn {{ background:#0f766e; color:#fff; border:none; padding:6px 12px; font-size:12px; font-weight:700; border-radius:8px; cursor:pointer; }}
         .sign-area {{ margin-top:34px; display:flex; justify-content:flex-end; }}
         .sign-box {{ border-top:1.2px solid #000; padding-top:4px; min-width:195px; text-align:center; font-size:13px; font-weight:800; }}
         @page {{ size: A4; margin: 10mm; }}
+        @media print {{ .no-print {{ display:none !important; }} }}
     </style></head><body>
+        <div class="no-print" style="display:flex;justify-content:flex-end;margin-bottom:6px;">
+            <button class="print-btn" onclick="window.print()">🖨️ Print Live Preview</button>
+        </div>
         <div class="sheet-wrap">
             <div class="meta">
                 <div><strong>Patient:</strong> <span id="lp_name">—</span> &nbsp;|&nbsp; <strong>Age/Sex:</strong> <span id="lp_age">—</span> / <span id="lp_sex">Male</span></div>
@@ -606,17 +606,17 @@ def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, si
                 const doc = window.parent.document;
                 const el = doc.querySelector('input[aria-label="' + ariaLabel + '"]') || doc.querySelector('textarea[aria-label="' + ariaLabel + '"]');
                 return el ? (el.value || "") : "";
-            }} catch(e) {{ return ""; }}
+            }} catch(e) {{ return null; }}
         }}
         function readParentSex() {{
             try {{
                 const sel = window.parent.document.querySelector('div[data-testid="stSelectbox"]');
-                if (!sel) return "Male";
+                if (!sel) return null;
                 const txt = (sel.innerText || "").trim();
                 if (txt.includes("Female")) return "Female";
                 if (txt.includes("Other")) return "Other";
                 return "Male";
-            }} catch(e) {{ return "Male"; }}
+            }} catch(e) {{ return null; }}
         }}
         function renderMedsTable(parsed) {{
             const cDays = parseInt((parsed && parsed.days) || 5, 10) || 5;
@@ -640,16 +640,29 @@ def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, si
             tbody.innerHTML = rowsHtml;
         }}
         function updateLivePreview() {{
-            const ptName = readParentVal("Patient Name*").trim();
-            const ptAge = readParentVal("Age").trim();
-            const ptSex = readParentSex();
-            const bp = readParentVal("BP");
-            const temp = readParentVal("Temp");
-            const pulse = readParentVal("Pulse/SpO2").trim() || "-";
-            const rbs = readParentVal("RBS");
-            const diag = readParentVal("Diagnosis").trim();
-            const comp = readParentVal("Complaints").trim();
-            const adv = readParentVal("Advice").trim();
+            const pName = readParentVal("Patient Name*");
+            const ptName = (pName !== null ? pName : (latestRxPayload.patient_name || "")).trim();
+            const pAge = readParentVal("Age");
+            const ptAge = (pAge !== null ? pAge : (latestRxPayload.age || "")).trim();
+            const pSex = readParentSex();
+            const ptSex = pSex || latestRxPayload.gender || "Male";
+
+            const pBp = readParentVal("BP");
+            const bp = pBp !== null ? pBp : (latestRxPayload.bp || "");
+            const pTmp = readParentVal("Temp");
+            const temp = pTmp !== null ? pTmp : (latestRxPayload.temp || "");
+            const pPls = readParentVal("Pulse/SpO2");
+            const pulse = (pPls !== null ? pPls : (latestRxPayload.pulse_spo2 || "")).trim() || "-";
+            const pRbs = readParentVal("RBS");
+            const rbs = pRbs !== null ? pRbs : (latestRxPayload.rbs || "");
+
+            const pDiag = readParentVal("Diagnosis");
+            const diag = (pDiag !== null ? pDiag : (latestRxPayload.diagnosis || "")).trim();
+            const pComp = readParentVal("Complaints");
+            const comp = (pComp !== null ? pComp : (latestRxPayload.complaints || "")).trim();
+            const pAdv = readParentVal("Advice");
+            const adv = (pAdv !== null ? pAdv : (latestRxPayload.advice_notes || "")).trim();
+
             document.getElementById("lp_name").textContent = ptName || "—";
             document.getElementById("lp_age").textContent = ptAge || "—";
             document.getElementById("lp_sex").textContent = ptSex || "Male";
@@ -660,16 +673,28 @@ def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, si
             document.getElementById("lp_diag").innerHTML = diag ? esc(diag).replace(/\\n/g, "<br>") : "&nbsp;";
             document.getElementById("lp_comp").innerHTML = comp ? esc(comp).replace(/\\n/g, "<br>") : "&nbsp;";
             document.getElementById("lp_adv").innerHTML = adv ? esc(adv).replace(/\\n/g, "<br>") : "";
+
             const rxRaw = readParentVal("RX_DATA_SYNC");
-            if (rxRaw) {{ try {{ latestRxPayload = JSON.parse(rxRaw); }} catch(e) {{}} }}
+            if (rxRaw) {{
+                try {{
+                    const parsed = JSON.parse(rxRaw);
+                    latestRxPayload = Object.assign({{}}, latestRxPayload, parsed);
+                }} catch(e) {{}}
+            }}
             renderMedsTable(latestRxPayload);
         }}
         window.addEventListener("message", function(ev) {{
             const d = ev && ev.data;
-            if (d && d.type === "LG_RX_LIVE" && d.payload) {{ latestRxPayload = d.payload; updateLivePreview(); }}
+            if (d && d.type === "LG_RX_LIVE" && d.payload) {{
+                latestRxPayload = Object.assign({{}}, latestRxPayload, d.payload);
+                updateLivePreview();
+            }}
         }});
         setInterval(updateLivePreview, 120);
         updateLivePreview();
+        if (latestRxPayload && latestRxPayload.auto_print) {{
+            setTimeout(function() {{ window.print(); }}, 350);
+        }}
         </script>
     </body></html>
     """
@@ -712,7 +737,7 @@ rx_list = st.session_state["clinic_rx_list"]
 today_s = today_ist().strftime("%Y-%m-%d")
 
 # =============================================================================
-# SECTION 1: DOCTOR DESK (LEFT EDITOR + RIGHT LIVE PREVIEW + 1-MONTH HISTORY)
+# SECTION 1: DOCTOR DESK
 # =============================================================================
 if is_doctor_desk:
     if not st.session_state.get("doctor_authed", False):
@@ -836,8 +861,33 @@ if is_doctor_desk:
                 let state = {{days:5,lines:[{{name:"",dosage:"",food:"",ml:"",custom_days:""}},{{name:"",dosage:"",food:"",ml:"",custom_days:""}},{{name:"",dosage:"",food:"",ml:"",custom_days:""}},{{name:"",dosage:"",food:"",ml:"",custom_days:""}}]}};
                 try {{ const d = JSON.parse(atob("{safe_b64}")); if(d && Array.isArray(d.lines)) state = d; }} catch(e){{}}
                 let activeIdx = 0;
+                function readFields(){{
+                    try{{
+                        const doc = window.parent.document;
+                        const g = (lbl) => {{
+                            const el = doc.querySelector('input[aria-label="' + lbl + '"]') || doc.querySelector('textarea[aria-label="' + lbl + '"]');
+                            return el ? (el.value || "") : "";
+                        }};
+                        const sel = doc.querySelector('div[data-testid="stSelectbox"]');
+                        const stxt = sel ? (sel.innerText || "") : "";
+                        const sex = stxt.includes("Female") ? "Female" : (stxt.includes("Other") ? "Other" : "Male");
+                        return {{
+                            patient_name: g("Patient Name*"),
+                            age: g("Age"),
+                            gender: sex,
+                            bp: g("BP"),
+                            temp: g("Temp"),
+                            pulse_spo2: g("Pulse/SpO2"),
+                            rbs: g("RBS"),
+                            diagnosis: g("Diagnosis"),
+                            complaints: g("Complaints"),
+                            advice_notes: g("Advice")
+                        }};
+                    }}catch(e){{ return {{}}; }}
+                }}
                 function syncParent(){{
-                    try{{ window.parent.postMessage({{type:"LG_RX_LIVE", payload:state}}, "*"); }}catch(e){{}}
+                    const payload = Object.assign({{}}, state, readFields());
+                    try{{ window.parent.postMessage({{type:"LG_RX_LIVE", payload:payload}}, "*"); }}catch(e){{}}
                     try{{
                         const inp = window.parent.document.querySelector('input[aria-label="RX_DATA_SYNC"]');
                         if(inp){{
@@ -928,6 +978,7 @@ if is_doctor_desk:
                 sInp.onfocus = () => showMatches(sInp.value);
                 sInp.oninput = (e) => showMatches(e.target.value);
                 sInp.onblur = () => setTimeout(() => drop.style.display="none", 160);
+                setInterval(syncParent, 250);
                 renderAll();
                 </script>
             </body></html>
@@ -990,30 +1041,40 @@ if is_doctor_desk:
             st.session_state.pop("doc_print_preview", None)
             st.session_state["_doc_msg"] = f"✅ Token #{next_tok} ({new_rx['patient_name']}) forwarded to Pharmacy Desk!"
         else:
-            st.session_state["doc_print_preview"] = new_rx
+            st.session_state.pop("doc_print_preview", None)
             st.session_state["_auto_trigger_print"] = True
-            st.session_state["_doc_msg"] = f"🖨️ Token #{next_tok} ({new_rx['patient_name']}) saved & ready to print!"
+            st.session_state["_doc_msg"] = f"🖨️ Token #{next_tok} ({new_rx['patient_name']}) saved & print triggered!"
         post_backend_async({"action": "doctor_forward_pharmacy" if is_fwd else "save_prescription", **new_rx})
         st.rerun()
 
     with col_preview:
         st.markdown('<div class="preview-card"><div class="preview-hdr"><span>📄 Live Letterhead Preview</span><span>A4</span></div>', unsafe_allow_html=True)
-        if st.session_state.get("doc_print_preview"):
-            auto_pr = bool(st.session_state.pop("_auto_trigger_print", False))
-            _build_letterhead_html(st.session_state["doc_print_preview"], auto_print=auto_pr, show_print_btn=True, height=580)
-            if st.button("🧹 Back to Live Preview", key="clear_pr_prev_btn", use_container_width=True):
-                st.session_state.pop("doc_print_preview", None)
-                st.rerun()
-        else:
-            render_live_doctor_preview(
-                token_no=next_tok,
-                disp_date=today_ist().strftime("%d-%m-%Y"),
-                disp_time=datetime.now(IST).strftime("%I:%M %p"),
-                sign_name=DOCTOR_SIGN_NAME,
-            )
+        auto_pr = bool(st.session_state.pop("_auto_trigger_print", False))
+        live_seed = {
+            "days": 5,
+            "lines": [],
+            "patient_name": st.session_state.get(f"d_pt_{rx_key}", ""),
+            "age": st.session_state.get(f"d_age_{rx_key}", ""),
+            "gender": st.session_state.get(f"d_sex_{rx_key}", "Male"),
+            "bp": st.session_state.get(f"d_bp_{rx_key}", ""),
+            "temp": st.session_state.get(f"d_tmp_{rx_key}", ""),
+            "pulse_spo2": st.session_state.get(f"d_pls_{rx_key}", ""),
+            "rbs": st.session_state.get(f"d_rbs_{rx_key}", ""),
+            "diagnosis": st.session_state.get(f"d_diag_{rx_key}", ""),
+            "complaints": st.session_state.get(f"d_comp_{rx_key}", ""),
+            "advice_notes": st.session_state.get(f"d_adv_{rx_key}", ""),
+            "auto_print": auto_pr,
+        }
+        render_live_doctor_preview(
+            token_no=next_tok,
+            disp_date=today_ist().strftime("%d-%m-%Y"),
+            disp_time=datetime.now(IST).strftime("%I:%M %p"),
+            sign_name=DOCTOR_SIGN_NAME,
+            initial_rx=live_seed,
+        )
         st.markdown('</div>', unsafe_allow_html=True)
 
-    # 1-Month History with Checkbox Select -> Edit / Reprint / Delete (from v4.4)
+    # 1-Month History
     cutoff_30 = (today_ist() - timedelta(days=30)).strftime("%Y-%m-%d")
     month_rx = [r for r in st.session_state["clinic_rx_list"] if normalize_iso_date(r.get("date", "")) >= cutoff_30]
 
@@ -1082,7 +1143,7 @@ if is_doctor_desk:
                     st.rerun()
 
 # =============================================================================
-# SECTION 2: PHARMACY DESK (LIVE FRAGMENT FROM v5.2 + NON-BLOCKING SYNC)
+# SECTION 2: PHARMACY DESK
 # =============================================================================
 else:
     if not st.session_state.get("pharm_user"):
