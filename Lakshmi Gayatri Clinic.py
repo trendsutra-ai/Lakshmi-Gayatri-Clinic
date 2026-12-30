@@ -1590,24 +1590,36 @@ if is_doctor_desk:
                 ed_diag = st.text_area("Diagnosis", value=str(target_rx.get("diagnosis", "")), height=58, key=f"ed_diag_{selected_rx_id}")
                 ed_comp = st.text_area("Complaints", value=str(target_rx.get("complaints", "")), height=58, key=f"ed_comp_{selected_rx_id}")
 
-                cur_meds = _parse_medicines_list(target_rx.get("medicines_json", []))
+                cur_meds = list(_parse_medicines_list(target_rx.get("medicines_json", [])))
+                extra_key = f"_ed_extra_{selected_rx_id}"
+                extra_rows = int(st.session_state.get(extra_key, 0))
+                def_days = str(target_rx.get("common_days", "") or "5 Days").strip() or "5 Days"
+                for _ in range(extra_rows):
+                    cur_meds.append({"name": "", "dosage": "1-0-1", "food": "After Food", "days": def_days})
+
                 med_options = get_medicine_list()
                 updated_meds = []
                 st.markdown("**Edit Medicines:**")
                 for m_i, m in enumerate(cur_meds):
                     mc1, mc2, mc3, mc4 = st.columns([2.5, 1.1, 1.1, 0.9])
                     cur_nm = str(m.get("name", "")).strip()
-                    choices = ([cur_nm] if cur_nm and cur_nm not in med_options else []) + med_options
+                    choices = ([""] if not cur_nm else []) + ([cur_nm] if cur_nm and cur_nm not in med_options else []) + med_options
                     with mc1:
-                        sel_nm = st.selectbox(f"Med {m_i+1}", choices, index=choices.index(cur_nm) if cur_nm in choices else 0, key=f"ed_nm_{selected_rx_id}_{m_i}")
+                        sel_nm = st.selectbox(f"Med {m_i+1}", choices, index=choices.index(cur_nm) if cur_nm in choices else 0, key=f"ed_nm_{selected_rx_id}_{m_i}_{extra_rows}")
                     with mc2:
-                        sel_ds = st.text_input(f"Dosage {m_i+1}", value=str(m.get("dosage", "")), key=f"ed_ds_{selected_rx_id}_{m_i}")
+                        sel_ds = st.text_input(f"Dosage {m_i+1}", value=str(m.get("dosage", "")), key=f"ed_ds_{selected_rx_id}_{m_i}_{extra_rows}")
                     with mc3:
-                        sel_fd = st.text_input(f"Timing {m_i+1}", value=str(m.get("food", "")), key=f"ed_fd_{selected_rx_id}_{m_i}")
+                        sel_fd = st.text_input(f"Timing {m_i+1}", value=str(m.get("food", "")), key=f"ed_fd_{selected_rx_id}_{m_i}_{extra_rows}")
                     with mc4:
-                        sel_dy = st.text_input(f"Days {m_i+1}", value=str(m.get("days", "")), key=f"ed_dy_{selected_rx_id}_{m_i}")
+                        sel_dy = st.text_input(f"Days {m_i+1}", value=str(m.get("days", "")), key=f"ed_dy_{selected_rx_id}_{m_i}_{extra_rows}")
                     if sel_nm.strip():
                         updated_meds.append({"name": sel_nm.strip(), "dosage": sel_ds.strip(), "food": sel_fd.strip(), "days": sel_dy.strip()})
+
+                add_c1, add_c2 = st.columns([1.4, 3.6])
+                with add_c1:
+                    if st.button("➕ Add Medicine Row", key=f"add_ed_row_{selected_rx_id}", use_container_width=True):
+                        st.session_state[extra_key] = extra_rows + 1
+                        st.rerun()
 
                 ed_adv = st.text_area("Advice", value=str(target_rx.get("advice_notes", "")), height=58, key=f"ed_adv_{selected_rx_id}")
                 ac1, ac2, ac3 = st.columns(3)
@@ -1625,6 +1637,7 @@ if is_doctor_desk:
                     target_rx["medicines_json"] = updated_meds
                     target_rx["advice_notes"] = ed_adv.strip()
                     target_rx["updated_at"] = now_ist_str()
+                    st.session_state.pop(extra_key, None)
                     post_backend_async({"action": "update_prescription", **target_rx})
                     if reprint_sel:
                         st.session_state["_reprint_auto"] = True
@@ -1640,6 +1653,7 @@ if is_doctor_desk:
                     ]
                     if str((st.session_state.get("doc_print_preview") or {}).get("entry_id", "")) == selected_rx_id:
                         st.session_state.pop("doc_print_preview", None)
+                    st.session_state.pop(extra_key, None)
                     post_backend_async({"action": "delete_prescription", "entry_id": selected_rx_id})
                     st.success("Selected prescription deleted.")
                     st.rerun()
