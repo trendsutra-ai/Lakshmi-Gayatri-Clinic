@@ -1182,13 +1182,15 @@ if is_doctor_desk:
         btn_fwd_pharm = b_col2.button("💊 Forward to Pharmacy", type="primary", key=f"fwd_pharm_{rx_key}", use_container_width=True)
         st.markdown('</div>', unsafe_allow_html=True)
 
-        if btn_print_only or btn_fwd_pharm:
-            is_fwd = bool(btn_fwd_pharm)
+        if btn_print_only:
+            st.session_state["_trigger_live_print"] = True
+            st.rerun()
+
+        if btn_fwd_pharm:
             clean_meds, c_days_str = _build_clean_meds(st.session_state.get(f"rx_sync_{rx_key}", "{}"))
             pt_val = str(st.session_state.get(f"d_pt_{rx_key}", "") or "").strip() or f"Patient #{next_tok}"
-            entry_id = f"RX-{today_s.replace('-', '')}-{next_tok}"
             new_rx = {
-                "entry_id": entry_id,
+                "entry_id": f"RX-{today_s.replace('-', '')}-{next_tok}",
                 "token_no": next_tok,
                 "date": today_s,
                 "patient_name": pt_val,
@@ -1204,31 +1206,16 @@ if is_doctor_desk:
                 "common_days": c_days_str,
                 "medicines_json": clean_meds,
                 "advice_notes": str(st.session_state.get(f"d_adv_{rx_key}", "") or "").strip(),
-                "status": "FORWARDED_TO_PHARMACY" if is_fwd else "PRINTED",
+                "status": "FORWARDED_TO_PHARMACY",
                 "created_at": now_ist_str(),
                 "updated_at": now_ist_str(),
             }
             st.session_state["clinic_rx_list"] = st.session_state["clinic_rx_list"] + [new_rx]
             patch_hub_rx(new_rx)
             st.session_state["_doc_fver"] = fver + 1
-            if is_fwd:
-                st.session_state.pop("_print_rx_entry_id", None)
-                st.session_state["_doc_msg"] = f"✅ Token #{next_tok} ({pt_val}) saved & forwarded to Pharmacy Desk! Next token: #{next_tok + 1}"
-                post_backend_async({"action": "doctor_forward_pharmacy", **new_rx})
-            else:
-                st.session_state["_print_rx_entry_id"] = entry_id
-                st.session_state["_reprint_auto"] = True
-                st.session_state["_doc_msg"] = f"🖨️ Token #{next_tok} ({pt_val}) saved (Doctor Print only — Pharmacy queue untouched). Next token: #{next_tok + 1}"
-                post_backend_async({"action": "save_prescription", **new_rx})
+            st.session_state["_doc_msg"] = f"✅ Token #{next_tok} ({pt_val}) forwarded to Pharmacy Desk!"
+            post_backend_async({"action": "doctor_forward_pharmacy", **new_rx})
             st.rerun()
-
-    _print_eid = st.session_state.pop("_print_rx_entry_id", None)
-    if _print_eid:
-        _prx = next((r for r in st.session_state["clinic_rx_list"] if str(r.get("entry_id", "")) == str(_print_eid)), None)
-        if _prx:
-            st.markdown("---")
-            st.markdown(f"#### 🖨️ Printing Token #{_prx.get('token_no', '')} — {_prx.get('patient_name', '')}")
-            render_letterhead_prescription_print(_prx, auto_print=bool(st.session_state.pop("_reprint_auto", False)))
 
     # Today's Prescription History ONLY (closed by default; old history is in Google Sheets)
     today_rx = [r for r in st.session_state["clinic_rx_list"] if normalize_iso_date(r.get("date", "")) == today_s]
