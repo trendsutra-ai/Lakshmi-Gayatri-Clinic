@@ -1134,7 +1134,9 @@ if is_doctor_desk:
 
     with col_preview:
         st.markdown('<div class="preview-card"><div class="preview-hdr"><span>📄 Live Letterhead Preview</span><span>A4</span></div>', unsafe_allow_html=True)
-        auto_pr = bool(st.session_state.pop("_auto_trigger_print", False))
+        saved_print_rx = st.session_state.pop("_print_saved_rx", None)
+        if saved_print_rx:
+            render_letterhead_prescription_print(saved_print_rx, auto_print=True)
         live_seed = {
             "days": 5,
             "lines": [],
@@ -1148,7 +1150,7 @@ if is_doctor_desk:
             "diagnosis": st.session_state.get(f"d_diag_{rx_key}", ""),
             "complaints": st.session_state.get(f"d_comp_{rx_key}", ""),
             "advice_notes": st.session_state.get(f"d_adv_{rx_key}", ""),
-            "auto_print": auto_pr,
+            "auto_print": False,
         }
         render_live_doctor_preview(
             token_no=next_tok,
@@ -1158,15 +1160,10 @@ if is_doctor_desk:
             initial_rx=live_seed,
         )
         st.markdown('<div style="margin-top:8px;"></div>', unsafe_allow_html=True)
-        b_col1, b_col2, b_col3 = st.columns(3)
-        btn_preview_print = b_col1.button("🖨️ Print Preview", key=f"prev_print_{rx_key}", use_container_width=True)
-        btn_save_print = b_col2.button("💾 Save & Print", key=f"save_print_{rx_key}", use_container_width=True)
-        btn_fwd_pharm = b_col3.button("💊 Forward to Pharmacy", type="primary", key=f"fwd_pharm_{rx_key}", use_container_width=True)
+        b_col1, b_col2 = st.columns(2)
+        btn_save_print = b_col1.button("💾 Save & Print", key=f"save_print_{rx_key}", use_container_width=True)
+        btn_fwd_pharm = b_col2.button("💊 Forward to Pharmacy", type="primary", key=f"fwd_pharm_{rx_key}", use_container_width=True)
         st.markdown('</div>', unsafe_allow_html=True)
-
-        if btn_preview_print:
-            components.html("<script>try{const fs=window.parent.frames||[];for(let i=0;i<fs.length;i++){try{fs[i].postMessage({type:'LG_TRIGGER_PRINT'},'*');}catch(e){}}}catch(e){}</script>", height=0)
-            st.info("Print Preview opened (no token/count changed).")
 
         if btn_save_print or btn_fwd_pharm:
             clean_meds, c_days_str = _build_clean_meds(st.session_state.get(f"rx_sync_{rx_key}", "{}"))
@@ -1197,10 +1194,11 @@ if is_doctor_desk:
             patch_hub_rx(new_rx)
             st.session_state["_doc_fver"] = fver + 1
             if is_fwd:
+                st.session_state.pop("_print_saved_rx", None)
                 st.session_state["_doc_msg"] = f"✅ Token #{next_tok} ({pt_val}) forwarded to Pharmacy Desk!"
             else:
-                st.session_state["_auto_trigger_print"] = True
-                st.session_state["_doc_msg"] = f"🖨️ Token #{next_tok} ({pt_val}) saved & print triggered!"
+                st.session_state["_print_saved_rx"] = new_rx
+                st.session_state["_doc_msg"] = f"🖨️ Token #{next_tok} ({pt_val}) saved! Print dialog opened with full prescription."
             post_backend_async({"action": "doctor_forward_pharmacy" if is_fwd else "save_prescription", **new_rx})
             st.rerun()
 
@@ -1295,16 +1293,33 @@ if is_doctor_desk:
             ed_pt = st.text_input("Patient Name", value=str(target_rx.get("patient_name", "")), key=f"ed_pt_{selected_rx_id}")
             ed_diag = st.text_area("Diagnosis", value=str(target_rx.get("diagnosis", "")), height=58, key=f"ed_diag_{selected_rx_id}")
             ed_comp = st.text_area("Complaints", value=str(target_rx.get("complaints", "")), height=58, key=f"ed_comp_{selected_rx_id}")
+            extra_rows_key = f"_ed_extra_rows_{selected_rx_id}"
+            extra_rows = int(st.session_state.get(extra_rows_key, 0))
             cur_meds = list(_parse_medicines_list(target_rx.get("medicines_json", [])))
+            for _ in range(extra_rows):
+                cur_meds.append({"name": "", "dosage": "1-0-1", "food": "After Food", "days": "5 Days"})
+            med_catalog = get_medicine_list()
             updated_meds = []
             for m_i, m in enumerate(cur_meds):
                 mc1, mc2, mc3, mc4 = st.columns([2.5, 1.1, 1.1, 0.9])
-                nm = mc1.text_input(f"Med {m_i+1}", value=str(m.get("name", "")), key=f"ed_nm_{selected_rx_id}_{m_i}")
+                existing_nm = str(m.get("name", "")).strip()
+                pick_opts = ["(Type / Custom)"] + med_catalog
+                pick_val = mc1.selectbox(
+                    f"Quick Pick {m_i+1}",
+                    pick_opts,
+                    index=pick_opts.index(existing_nm) if existing_nm in pick_opts else 0,
+                    key=f"ed_pick_{selected_rx_id}_{m_i}",
+                )
+                default_nm = existing_nm if existing_nm else ("" if pick_val == "(Type / Custom)" else pick_val)
+                nm = mc1.text_input(f"Med {m_i+1}", value=default_nm, placeholder="Medicine name...", key=f"ed_nm_{selected_rx_id}_{m_i}")
                 ds = mc2.text_input(f"Dosage {m_i+1}", value=str(m.get("dosage", "")), key=f"ed_ds_{selected_rx_id}_{m_i}")
                 fd = mc3.text_input(f"Timing {m_i+1}", value=str(m.get("food", "")), key=f"ed_fd_{selected_rx_id}_{m_i}")
                 dy = mc4.text_input(f"Days {m_i+1}", value=str(m.get("days", "")), key=f"ed_dy_{selected_rx_id}_{m_i}")
                 if nm.strip():
                     updated_meds.append({"name": nm.strip(), "dosage": ds.strip(), "food": fd.strip(), "days": dy.strip()})
+            if st.button("➕ Add Medicine Row", key=f"ed_add_row_{selected_rx_id}"):
+                st.session_state[extra_rows_key] = extra_rows + 1
+                st.rerun()
             ed_adv = st.text_area("Advice", value=str(target_rx.get("advice_notes", "")), height=58, key=f"ed_adv_{selected_rx_id}")
             ac1, ac2, ac3 = st.columns(3)
             save_sel = ac1.button("💾 Save Changes", type="primary", key=f"save_sel_{selected_rx_id}", use_container_width=True)
@@ -1322,6 +1337,7 @@ if is_doctor_desk:
                 patch_hub_rx({}, delete_id=selected_rx_id)
                 post_backend_async({"action": "delete_prescription", "entry_id": selected_rx_id})
                 st.session_state["_editing_latest_rx"] = False
+                st.session_state.pop(f"_ed_extra_rows_{selected_rx_id}", None)
                 st.rerun()
 
 # =============================================================================
