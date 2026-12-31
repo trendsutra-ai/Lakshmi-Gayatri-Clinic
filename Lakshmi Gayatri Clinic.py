@@ -1668,4 +1668,7 @@ else:
                 st.markdown(f"#### 💊 {names.get(show, '')}")
                 render_letterhead_prescription_print(rx)
                 if rx.get("status") != "PHARMACY_PRINTED" and st.button("✅ Mark Printed & Dispensed", type="primary", use_container_width=True, key=f"ph_ok_{show}"):
-                    updated_rx = {**
+    updated_rx = {**rx, "status": "PHARMACY_PRINTED"}
+    patch_hub_rx(updated_rx)
+    post_backend_async({"action": "mark_pharmacy_printed", "entry_id": show, "staff_name": pharm_user})
+    st.rerun()
