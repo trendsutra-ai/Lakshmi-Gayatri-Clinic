@@ -181,6 +181,17 @@ st.markdown("""
         justify-content: space-between;
         align-items: center;
     }
+    @media print {
+        .top-banner, .stForm, .vitals-strip, .preview-hdr, .stButton, [data-testid="stExpander"], [data-testid="stMetric"] {
+            display: none !important;
+        }
+        .preview-card {
+            position: static !important;
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+        }
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -539,7 +550,7 @@ def _build_letterhead_html(rx: dict, auto_print: bool = False, show_print_btn: b
             </div>
             <div class="sign-area"><div class="sign-box">{sign_disp}</div></div>
         </div>
-        {"<script>setTimeout(function(){ window.print(); }, 300);</script>" if auto_print else ""}
+        {"<script>(function(){ if(window.__lgPrinted) return; window.__lgPrinted=true; setTimeout(function(){ window.print(); }, 400); })();</script>" if auto_print else ""}
     </body></html>
     """
     components.html(slip_html, height=height, scrolling=True)
@@ -1134,34 +1145,52 @@ if is_doctor_desk:
 
     with col_preview:
         st.markdown('<div class="preview-card"><div class="preview-hdr"><span>📄 Live Letterhead Preview</span><span>A4</span></div>', unsafe_allow_html=True)
-        saved_print_rx = st.session_state.pop("_print_saved_rx", None)
-        if saved_print_rx:
-            render_letterhead_prescription_print(saved_print_rx, auto_print=True)
-        live_seed = {
-            "days": 5,
-            "lines": [],
-            "patient_name": st.session_state.get(f"d_pt_{rx_key}", ""),
-            "age": st.session_state.get(f"d_age_{rx_key}", ""),
-            "gender": st.session_state.get(f"d_sex_{rx_key}", "Male"),
-            "bp": st.session_state.get(f"d_bp_{rx_key}", ""),
-            "temp": st.session_state.get(f"d_tmp_{rx_key}", ""),
-            "pulse_spo2": st.session_state.get(f"d_pls_{rx_key}", ""),
-            "rbs": st.session_state.get(f"d_rbs_{rx_key}", ""),
-            "diagnosis": st.session_state.get(f"d_diag_{rx_key}", ""),
-            "complaints": st.session_state.get(f"d_comp_{rx_key}", ""),
-            "advice_notes": st.session_state.get(f"d_adv_{rx_key}", ""),
-            "auto_print": False,
-        }
-        render_live_doctor_preview(
-            token_no=next_tok,
-            disp_date=today_ist().strftime("%d-%m-%Y"),
-            disp_time=datetime.now(IST).strftime("%I:%M %p"),
-            sign_name=DOCTOR_SIGN_NAME,
-            initial_rx=live_seed,
-        )
+        pending_print_rx = st.session_state.get("_pending_print_rx")
+        if pending_print_rx:
+            st.info(f"🖨️ Token #{pending_print_rx.get('token_no')} Print Sheet సిద్ధంగా ఉంది. Print OK చేసిన తర్వాత **Confirm Print & Save** నొక్కండి (అప్పుడే Token సేవ్ అవుతుంది).")
+            render_letterhead_prescription_print(pending_print_rx, auto_print=True)
+            c_ok, c_cancel = st.columns(2)
+            if c_ok.button("✅ Confirm Print & Save", type="primary", key=f"confirm_save_{rx_key}", use_container_width=True):
+                saved_rx = dict(pending_print_rx)
+                saved_rx["status"] = "PRINTED"
+                saved_rx["created_at"] = now_ist_str()
+                saved_rx["updated_at"] = now_ist_str()
+                st.session_state["clinic_rx_list"] = st.session_state["clinic_rx_list"] + [saved_rx]
+                patch_hub_rx(saved_rx)
+                st.session_state.pop("_pending_print_rx", None)
+                st.session_state["_doc_fver"] = fver + 1
+                st.session_state["_doc_msg"] = f"✅ Token #{saved_rx['token_no']} ({saved_rx['patient_name']}) saved!"
+                post_backend_async({"action": "save_prescription", **saved_rx})
+                st.rerun()
+            if c_cancel.button("❌ Cancel Print", key=f"cancel_print_{rx_key}", use_container_width=True):
+                st.session_state.pop("_pending_print_rx", None)
+                st.rerun()
+        else:
+            live_seed = {
+                "days": 5,
+                "lines": [],
+                "patient_name": st.session_state.get(f"d_pt_{rx_key}", ""),
+                "age": st.session_state.get(f"d_age_{rx_key}", ""),
+                "gender": st.session_state.get(f"d_sex_{rx_key}", "Male"),
+                "bp": st.session_state.get(f"d_bp_{rx_key}", ""),
+                "temp": st.session_state.get(f"d_tmp_{rx_key}", ""),
+                "pulse_spo2": st.session_state.get(f"d_pls_{rx_key}", ""),
+                "rbs": st.session_state.get(f"d_rbs_{rx_key}", ""),
+                "diagnosis": st.session_state.get(f"d_diag_{rx_key}", ""),
+                "complaints": st.session_state.get(f"d_comp_{rx_key}", ""),
+                "advice_notes": st.session_state.get(f"d_adv_{rx_key}", ""),
+                "auto_print": False,
+            }
+            render_live_doctor_preview(
+                token_no=next_tok,
+                disp_date=today_ist().strftime("%d-%m-%Y"),
+                disp_time=datetime.now(IST).strftime("%I:%M %p"),
+                sign_name=DOCTOR_SIGN_NAME,
+                initial_rx=live_seed,
+            )
         st.markdown('<div style="margin-top:8px;"></div>', unsafe_allow_html=True)
         b_col1, b_col2 = st.columns(2)
-        btn_save_print = b_col1.button("💾 Save & Print", key=f"save_print_{rx_key}", use_container_width=True)
+        btn_save_print = b_col1.button("🖨️ Print (Confirm to Save)", key=f"save_print_{rx_key}", use_container_width=True)
         btn_fwd_pharm = b_col2.button("💊 Forward to Pharmacy", type="primary", key=f"fwd_pharm_{rx_key}", use_container_width=True)
         st.markdown('</div>', unsafe_allow_html=True)
 
@@ -1169,7 +1198,7 @@ if is_doctor_desk:
             clean_meds, c_days_str = _build_clean_meds(st.session_state.get(f"rx_sync_{rx_key}", "{}"))
             is_fwd = bool(btn_fwd_pharm)
             pt_val = str(st.session_state.get(f"d_pt_{rx_key}", "") or "").strip() or f"Patient #{next_tok}"
-            new_rx = {
+            draft_rx = {
                 "entry_id": f"RX-{today_s.replace('-', '')}-{next_tok}",
                 "token_no": next_tok,
                 "date": today_s,
@@ -1186,20 +1215,20 @@ if is_doctor_desk:
                 "common_days": c_days_str,
                 "medicines_json": clean_meds,
                 "advice_notes": str(st.session_state.get(f"d_adv_{rx_key}", "") or "").strip(),
-                "status": "FORWARDED_TO_PHARMACY" if is_fwd else "PRINTED",
+                "status": "FORWARDED_TO_PHARMACY" if is_fwd else "DRAFT",
                 "created_at": now_ist_str(),
                 "updated_at": now_ist_str(),
             }
-            st.session_state["clinic_rx_list"] = st.session_state["clinic_rx_list"] + [new_rx]
-            patch_hub_rx(new_rx)
-            st.session_state["_doc_fver"] = fver + 1
             if is_fwd:
-                st.session_state.pop("_print_saved_rx", None)
+                st.session_state["clinic_rx_list"] = st.session_state["clinic_rx_list"] + [draft_rx]
+                patch_hub_rx(draft_rx)
+                st.session_state.pop("_pending_print_rx", None)
+                st.session_state["_doc_fver"] = fver + 1
                 st.session_state["_doc_msg"] = f"✅ Token #{next_tok} ({pt_val}) forwarded to Pharmacy Desk!"
+                post_backend_async({"action": "doctor_forward_pharmacy", **draft_rx})
             else:
-                st.session_state["_print_saved_rx"] = new_rx
-                st.session_state["_doc_msg"] = f"🖨️ Token #{next_tok} ({pt_val}) saved! Print dialog opened with full prescription."
-            post_backend_async({"action": "doctor_forward_pharmacy" if is_fwd else "save_prescription", **new_rx})
+                st.session_state["_pending_print_rx"] = draft_rx
+                st.session_state["_doc_msg"] = f"🖨️ Token #{next_tok} ({pt_val}) print preview ready — NOT saved yet."
             st.rerun()
 
     # Today's History (closed by default) + Monthly History button (1-month saving)
