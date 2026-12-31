@@ -1145,60 +1145,50 @@ if is_doctor_desk:
 
     with col_preview:
         st.markdown('<div class="preview-card"><div class="preview-hdr"><span>📄 Live Letterhead Preview</span><span>A4</span></div>', unsafe_allow_html=True)
-        pending_print_rx = st.session_state.get("_pending_print_rx")
-        if pending_print_rx:
-            st.info(f"🖨️ Token #{pending_print_rx.get('token_no')} Print Sheet సిద్ధంగా ఉంది. Print OK చేసిన తర్వాత **Confirm Print & Save** నొక్కండి (అప్పుడే Token సేవ్ అవుతుంది).")
-            render_letterhead_prescription_print(pending_print_rx, auto_print=True)
-            c_ok, c_cancel = st.columns(2)
-            if c_ok.button("✅ Confirm Print & Save", type="primary", key=f"confirm_save_{rx_key}", use_container_width=True):
-                saved_rx = dict(pending_print_rx)
-                saved_rx["status"] = "PRINTED"
-                saved_rx["created_at"] = now_ist_str()
-                saved_rx["updated_at"] = now_ist_str()
-                st.session_state["clinic_rx_list"] = st.session_state["clinic_rx_list"] + [saved_rx]
-                patch_hub_rx(saved_rx)
-                st.session_state.pop("_pending_print_rx", None)
-                st.session_state["_doc_fver"] = fver + 1
-                st.session_state["_doc_msg"] = f"✅ Token #{saved_rx['token_no']} ({saved_rx['patient_name']}) saved!"
-                post_backend_async({"action": "save_prescription", **saved_rx})
-                st.rerun()
-            if c_cancel.button("❌ Cancel Print", key=f"cancel_print_{rx_key}", use_container_width=True):
-                st.session_state.pop("_pending_print_rx", None)
-                st.rerun()
-        else:
-            live_seed = {
-                "days": 5,
-                "lines": [],
-                "patient_name": st.session_state.get(f"d_pt_{rx_key}", ""),
-                "age": st.session_state.get(f"d_age_{rx_key}", ""),
-                "gender": st.session_state.get(f"d_sex_{rx_key}", "Male"),
-                "bp": st.session_state.get(f"d_bp_{rx_key}", ""),
-                "temp": st.session_state.get(f"d_tmp_{rx_key}", ""),
-                "pulse_spo2": st.session_state.get(f"d_pls_{rx_key}", ""),
-                "rbs": st.session_state.get(f"d_rbs_{rx_key}", ""),
-                "diagnosis": st.session_state.get(f"d_diag_{rx_key}", ""),
-                "complaints": st.session_state.get(f"d_comp_{rx_key}", ""),
-                "advice_notes": st.session_state.get(f"d_adv_{rx_key}", ""),
-                "auto_print": False,
-            }
-            render_live_doctor_preview(
-                token_no=next_tok,
-                disp_date=today_ist().strftime("%d-%m-%Y"),
-                disp_time=datetime.now(IST).strftime("%I:%M %p"),
-                sign_name=DOCTOR_SIGN_NAME,
-                initial_rx=live_seed,
-            )
+        auto_print_now = bool(st.session_state.pop("_trigger_live_print", False))
+        live_seed = {
+            "days": 5,
+            "lines": [],
+            "patient_name": st.session_state.get(f"d_pt_{rx_key}", ""),
+            "age": st.session_state.get(f"d_age_{rx_key}", ""),
+            "gender": st.session_state.get(f"d_sex_{rx_key}", "Male"),
+            "bp": st.session_state.get(f"d_bp_{rx_key}", ""),
+            "temp": st.session_state.get(f"d_tmp_{rx_key}", ""),
+            "pulse_spo2": st.session_state.get(f"d_pls_{rx_key}", ""),
+            "rbs": st.session_state.get(f"d_rbs_{rx_key}", ""),
+            "diagnosis": st.session_state.get(f"d_diag_{rx_key}", ""),
+            "complaints": st.session_state.get(f"d_comp_{rx_key}", ""),
+            "advice_notes": st.session_state.get(f"d_adv_{rx_key}", ""),
+            "auto_print": auto_print_now,
+        }
+        try:
+            _sync_obj = json.loads(str(st.session_state.get(f"rx_sync_{rx_key}", "{}") or "{}"))
+            if isinstance(_sync_obj, dict):
+                live_seed["days"] = _sync_obj.get("days", 5)
+                live_seed["lines"] = _sync_obj.get("lines", [])
+        except Exception:
+            pass
+        render_live_doctor_preview(
+            token_no=next_tok,
+            disp_date=today_ist().strftime("%d-%m-%Y"),
+            disp_time=datetime.now(IST).strftime("%I:%M %p"),
+            sign_name=DOCTOR_SIGN_NAME,
+            initial_rx=live_seed,
+        )
         st.markdown('<div style="margin-top:8px;"></div>', unsafe_allow_html=True)
         b_col1, b_col2 = st.columns(2)
-        btn_save_print = b_col1.button("🖨️ Print (Confirm to Save)", key=f"save_print_{rx_key}", use_container_width=True)
+        btn_print_only = b_col1.button("🖨️ Print", key=f"print_only_{rx_key}", use_container_width=True)
         btn_fwd_pharm = b_col2.button("💊 Forward to Pharmacy", type="primary", key=f"fwd_pharm_{rx_key}", use_container_width=True)
         st.markdown('</div>', unsafe_allow_html=True)
 
-        if btn_save_print or btn_fwd_pharm:
+        if btn_print_only:
+            st.session_state["_trigger_live_print"] = True
+            st.rerun()
+
+        if btn_fwd_pharm:
             clean_meds, c_days_str = _build_clean_meds(st.session_state.get(f"rx_sync_{rx_key}", "{}"))
-            is_fwd = bool(btn_fwd_pharm)
             pt_val = str(st.session_state.get(f"d_pt_{rx_key}", "") or "").strip() or f"Patient #{next_tok}"
-            draft_rx = {
+            new_rx = {
                 "entry_id": f"RX-{today_s.replace('-', '')}-{next_tok}",
                 "token_no": next_tok,
                 "date": today_s,
@@ -1215,103 +1205,60 @@ if is_doctor_desk:
                 "common_days": c_days_str,
                 "medicines_json": clean_meds,
                 "advice_notes": str(st.session_state.get(f"d_adv_{rx_key}", "") or "").strip(),
-                "status": "FORWARDED_TO_PHARMACY" if is_fwd else "DRAFT",
+                "status": "FORWARDED_TO_PHARMACY",
                 "created_at": now_ist_str(),
                 "updated_at": now_ist_str(),
             }
-            if is_fwd:
-                st.session_state["clinic_rx_list"] = st.session_state["clinic_rx_list"] + [draft_rx]
-                patch_hub_rx(draft_rx)
-                st.session_state.pop("_pending_print_rx", None)
-                st.session_state["_doc_fver"] = fver + 1
-                st.session_state["_doc_msg"] = f"✅ Token #{next_tok} ({pt_val}) forwarded to Pharmacy Desk!"
-                post_backend_async({"action": "doctor_forward_pharmacy", **draft_rx})
-            else:
-                st.session_state["_pending_print_rx"] = draft_rx
-                st.session_state["_doc_msg"] = f"🖨️ Token #{next_tok} ({pt_val}) print preview ready — NOT saved yet."
+            st.session_state["clinic_rx_list"] = st.session_state["clinic_rx_list"] + [new_rx]
+            patch_hub_rx(new_rx)
+            st.session_state["_doc_fver"] = fver + 1
+            st.session_state["_doc_msg"] = f"✅ Token #{next_tok} ({pt_val}) forwarded to Pharmacy Desk!"
+            post_backend_async({"action": "doctor_forward_pharmacy", **new_rx})
             st.rerun()
 
-    # Today's History (closed by default) + Monthly History button (1-month saving)
-    cutoff_30 = (today_ist() - timedelta(days=30)).strftime("%Y-%m-%d")
-    month_rx = [r for r in st.session_state["clinic_rx_list"] if normalize_iso_date(r.get("date", "")) >= cutoff_30]
-    today_rx = [r for r in month_rx if normalize_iso_date(r.get("date", "")) == today_s]
+    # Today's Prescription History ONLY (closed by default; old history is in Google Sheets)
+    today_rx = [r for r in st.session_state["clinic_rx_list"] if normalize_iso_date(r.get("date", "")) == today_s]
     today_rx.sort(key=lambda r: int(float(r.get("token_no", 0) or 0)))
     latest_rx = today_rx[-1] if today_rx else None
 
-    h_col1, h_col2 = st.columns([3.2, 1.1])
-    with h_col1:
-        with st.expander(f"📋 Today's Prescription History ({len(today_rx)})", expanded=False):
-            top_bar1, top_bar2, top_bar3 = st.columns([2.2, 1.0, 1.2])
-            search_pt = top_bar1.text_input("Search patient", placeholder="Type patient name...", key="doc_hist_search", label_visibility="collapsed").strip().lower()
-            sel_all = top_bar2.checkbox("Select All", key="hist_select_all")
-            filtered_rx = list(reversed([r for r in today_rx if not search_pt or search_pt in str(r.get("patient_name", "")).lower()]))
-            checked_ids = []
-            if filtered_rx:
-                st.markdown("""<style>
-                    .hist-table {width:100%;border-collapse:collapse;font-size:13px;background:#fff;border-radius:10px;overflow:hidden;}
-                    .hist-table th {background:#0f766e;color:#fff;padding:8px 10px;text-align:left;white-space:nowrap;}
-                    .hist-table td {padding:7px 10px;border-bottom:1px solid #e2e8f0;white-space:nowrap;}
-                    .hist-table tr:hover td {background:#f0fdfa;}
-                </style>""", unsafe_allow_html=True)
-                for idx, r in enumerate(filtered_rx):
-                    rid = str(r.get("entry_id", f"row_{idx}"))
-                    is_latest = bool(latest_rx and str(latest_rx.get("entry_id", "")) == rid)
-                    c_chk, c_act, c_tok, c_pt, c_sex, c_diag, c_med, c_st = st.columns([0.45, 0.75, 0.65, 1.7, 0.9, 1.2, 2.3, 1.25])
-                    is_chk = c_chk.checkbox("", value=sel_all, key=f"hist_del_chk_{rid}_{idx}", label_visibility="collapsed")
-                    if is_chk:
-                        checked_ids.append(rid)
-                    if is_latest:
-                        if c_act.button("✏️", key=f"edit_latest_{rid}", help="Edit latest prescription"):
-                            st.session_state["_editing_latest_rx"] = not st.session_state.get("_editing_latest_rx", False)
-                            st.rerun()
-                    else:
-                        c_act.write("—")
-                    c_tok.markdown(f"**#{r.get('token_no', '')}**")
-                    c_pt.write(str(r.get("patient_name", "")))
-                    c_sex.write(f"{r.get('age', '') or '-'}/{r.get('gender', '')}")
-                    c_diag.write(str(r.get("diagnosis", "") or "—"))
-                    c_med.write(_format_rx_summary_text(r.get("medicines_json", [])))
-                    st_lbl = "Pharmacy" if "PHARMACY" in str(r.get("status", "")) else str(r.get("status", ""))
-                    c_st.write(st_lbl)
-                if top_bar3.button(f"🗑️ Delete ({len(checked_ids)})", disabled=len(checked_ids) == 0, key="btn_del_checked", use_container_width=True):
-                    chk_set = set(checked_ids)
-                    st.session_state["clinic_rx_list"] = [r for r in st.session_state["clinic_rx_list"] if str(r.get("entry_id", "")) not in chk_set]
-                    for did in checked_ids:
-                        patch_hub_rx({}, delete_id=did)
-                        post_backend_async({"action": "delete_prescription", "entry_id": did})
-                    st.session_state["_editing_latest_rx"] = False
-                    st.session_state["_doc_msg"] = f"🗑️ Deleted {len(checked_ids)} prescription(s)."
-                    st.rerun()
-            else:
-                st.info("No prescriptions for today.")
-    with h_col2:
-        if st.button(f"📅 Monthly History ({len(month_rx)})", key="btn_monthly_hist", use_container_width=True):
-            st.session_state["_show_monthly_hist"] = not st.session_state.get("_show_monthly_hist", False)
-            st.rerun()
-
-    if st.session_state.get("_show_monthly_hist", False):
-        with st.expander(f"📅 1-Month History ({len(month_rx)})", expanded=True):
-            m_search = st.text_input("Search in 1-month history", placeholder="Patient name...", key="doc_month_search").strip().lower()
-            m_rows = list(reversed([r for r in month_rx if not m_search or m_search in str(r.get("patient_name", "")).lower()]))
-            if m_rows:
-                st.dataframe(
-                    [
-                        {
-                            "Date": format_ddmmyyyy(r.get("date", "")),
-                            "Token": f"#{r.get('token_no', '')}",
-                            "Patient": r.get("patient_name", ""),
-                            "Age/Sex": f"{r.get('age', '')}/{r.get('gender', '')}",
-                            "Diagnosis": r.get("diagnosis", "") or "—",
-                            "Medicines": _format_rx_summary_text(r.get("medicines_json", [])),
-                            "Status": r.get("status", ""),
-                        }
-                        for r in m_rows
-                    ],
-                    use_container_width=True,
-                    hide_index=True,
-                )
-            else:
-                st.info("No records in last 1 month.")
+    with st.expander(f"📋 Today's Prescription History ({len(today_rx)})", expanded=False):
+        top_bar1, top_bar2, top_bar3 = st.columns([2.2, 1.0, 1.2])
+        search_pt = top_bar1.text_input("Search patient", placeholder="Type patient name...", key="doc_hist_search", label_visibility="collapsed").strip().lower()
+        sel_all = top_bar2.checkbox("Select All", key="hist_select_all")
+        filtered_rx = list(reversed([r for r in today_rx if not search_pt or search_pt in str(r.get("patient_name", "")).lower()]))
+        checked_ids = []
+        if filtered_rx:
+            for idx, r in enumerate(filtered_rx):
+                rid = str(r.get("entry_id", f"row_{idx}"))
+                is_latest = bool(latest_rx and str(latest_rx.get("entry_id", "")) == rid)
+                c_chk, c_act, c_tok, c_pt, c_sex, c_diag, c_med, c_st = st.columns([0.45, 0.75, 0.65, 1.7, 0.9, 1.2, 2.3, 1.25])
+                is_chk = c_chk.checkbox("", value=sel_all, key=f"hist_del_chk_{rid}_{idx}", label_visibility="collapsed")
+                if is_chk:
+                    checked_ids.append(rid)
+                if is_latest:
+                    if c_act.button("✏️", key=f"edit_latest_{rid}", help="Edit latest prescription"):
+                        st.session_state["_editing_latest_rx"] = not st.session_state.get("_editing_latest_rx", False)
+                        st.rerun()
+                else:
+                    c_act.write("—")
+                c_tok.markdown(f"**#{r.get('token_no', '')}**")
+                c_pt.write(str(r.get("patient_name", "")))
+                c_sex.write(f"{r.get('age', '') or '-'}/{r.get('gender', '')}")
+                c_diag.write(str(r.get("diagnosis", "") or "—"))
+                c_med.write(_format_rx_summary_text(r.get("medicines_json", [])))
+                st_lbl = "Pharmacy" if "PHARMACY" in str(r.get("status", "")) else str(r.get("status", ""))
+                c_st.write(st_lbl)
+            if top_bar3.button(f"🗑️ Delete ({len(checked_ids)})", disabled=len(checked_ids) == 0, key="btn_del_checked", use_container_width=True):
+                chk_set = set(checked_ids)
+                st.session_state["clinic_rx_list"] = [r for r in st.session_state["clinic_rx_list"] if str(r.get("entry_id", "")) not in chk_set]
+                for did in checked_ids:
+                    patch_hub_rx({}, delete_id=did)
+                    post_backend_async({"action": "delete_prescription", "entry_id": did})
+                st.session_state["_editing_latest_rx"] = False
+                st.session_state["_doc_msg"] = f"🗑️ Deleted {len(checked_ids)} prescription(s)."
+                st.rerun()
+        else:
+            st.info("No prescriptions for today.")
 
     if latest_rx and st.session_state.get("_editing_latest_rx", False):
         target_rx = latest_rx
