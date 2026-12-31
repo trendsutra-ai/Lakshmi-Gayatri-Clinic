@@ -396,15 +396,11 @@ def render_medicine_manager():
 def _parse_medicines_list(raw_meds) -> list:
     if isinstance(raw_meds, list):
         return raw_meds
-    cur = raw_meds
-    for _ in range(2):
-        if isinstance(cur, list):
-            return cur
-        try:
-            cur = json.loads(str(cur or "[]"))
-        except Exception:
-            return []
-    return cur if isinstance(cur, list) else []
+    try:
+        parsed = json.loads(str(raw_meds or "[]"))
+        return parsed if isinstance(parsed, list) else []
+    except Exception:
+        return []
 
 def _format_rx_summary_text(raw_meds) -> str:
     meds = _parse_medicines_list(raw_meds)
@@ -531,7 +527,7 @@ def _build_letterhead_html(rx: dict, auto_print: bool = False, show_print_btn: b
         .print-btn {{ background:#0f766e; color:#fff; border:none; padding:7px 14px; font-size:13px; font-weight:700; border-radius:8px; cursor:pointer; }}
         .sign-area {{ margin-top:34px; display:flex; justify-content:flex-end; page-break-inside:avoid; }}
         .sign-box {{ border-top:1.2px solid #000; padding-top:4px; min-width:195px; text-align:center; font-size:13px; font-weight:800; }}
-        @page {{ size: A4 portrait; margin: 65mm 10mm 30mm 10mm; }}
+        @page {{ size: A4; margin: 65mm 10mm 30mm 10mm; }}
         @media print {{ .no-print {{ display:none !important; }} body {{ padding:0; }} }}
     </style></head><body>
         {btn_html}
@@ -580,10 +576,13 @@ def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, si
         table {{ width:100%; border-collapse:collapse; font-size:12.5px; }}
         thead tr {{ border-bottom:1.5px solid #000; }}
         th {{ text-align:left; padding:4px 3px; font-size:11.5px; font-weight:800; }}
+        .print-btn {{ background:#0f766e; color:#fff; border:none; padding:6px 12px; font-size:12px; font-weight:700; border-radius:8px; cursor:pointer; }}
         .sign-area {{ margin-top:34px; display:flex; justify-content:flex-end; }}
         .sign-box {{ border-top:1.2px solid #000; padding-top:4px; min-width:195px; text-align:center; font-size:13px; font-weight:800; }}
-        @page {{ size: A4 portrait; margin: 65mm 10mm 30mm 10mm; }}
+        @page {{ size: A4; margin: 65mm 10mm 30mm 10mm; }}
+        @media print {{ .no-print {{ display:none !important; }} }}
     </style></head><body>
+
         <div class="sheet-wrap">
             <div class="meta">
                 <div><strong>Patient:</strong> <span id="lp_name">—</span> &nbsp;|&nbsp; <strong>Age/Sex:</strong> <span id="lp_age">—</span> / <span id="lp_sex">Male</span></div>
@@ -684,10 +683,7 @@ def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, si
             document.getElementById("lp_comp").innerHTML = comp ? esc(comp).replace(/\\n/g, "<br>") : "&nbsp;";
             document.getElementById("lp_adv").innerHTML = adv ? esc(adv).replace(/\\n/g, "<br>") : "";
 
-            let rxRaw = readParentVal("RX_DATA_SYNC");
-            if (!rxRaw) {{
-                try {{ rxRaw = window.parent.__LG_LATEST_RX_STATE || ""; }} catch(e) {{}}
-            }}
+            const rxRaw = readParentVal("RX_DATA_SYNC");
             if (rxRaw) {{
                 try {{
                     const parsed = JSON.parse(rxRaw);
@@ -701,10 +697,16 @@ def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, si
             if (d && d.type === "LG_RX_LIVE" && d.payload) {{
                 latestRxPayload = Object.assign({{}}, latestRxPayload, d.payload);
                 updateLivePreview();
+            }} else if (d && d.type === "LG_TRIGGER_PRINT") {{
+                updateLivePreview();
+                setTimeout(function() {{ window.print(); }}, 120);
             }}
         }});
         setInterval(updateLivePreview, 120);
         updateLivePreview();
+        if (latestRxPayload && latestRxPayload.auto_print) {{
+            setTimeout(function() {{ window.print(); }}, 350);
+        }}
         </script>
     </body></html>
     """
@@ -752,6 +754,25 @@ body:has([data-testid="stAppViewBlockContainer"][data-test-script-state="running
     </div>
     <div class="station-pill">{"DOCTOR DESK" if is_doctor_desk else "PHARMACY DESK"}</div>
 </div>
+<script>
+(function(){{
+    try {{
+        const doc = window.parent.document;
+        const markBusy = () => doc.body.classList.add("lg-busy");
+        const clearBusy = () => setTimeout(() => doc.body.classList.remove("lg-busy"), 600);
+        doc.addEventListener("click", (e) => {{
+            if (e.target && e.target.closest("button")) markBusy();
+        }}, true);
+        doc.addEventListener("submit", markBusy, true);
+        const obs = new MutationObserver(() => {{
+            const running = doc.querySelector('[data-testid="stAppViewBlockContainer"][data-test-script-state="running"], [data-testid="stStatusWidget"]');
+            if (running) markBusy();
+            else clearBusy();
+        }});
+        obs.observe(doc.body, {{ attributes: true, subtree: true, attributeFilter: ["data-test-script-state"] }});
+    }} catch(e) {{}}
+}})();
+</script>
 """, unsafe_allow_html=True)
 
 epoch = int(st.session_state.get("_remote_epoch", 0))
@@ -771,27 +792,6 @@ if "clinic_rx_list" not in st.session_state or st.session_state.get("_rx_epoch")
 
 rx_list = st.session_state["clinic_rx_list"]
 today_s = today_ist().strftime("%Y-%m-%d")
-
-def _build_clean_meds(raw_json):
-    try:
-        parsed = json.loads(str(raw_json or "{}"))
-    except Exception:
-        parsed = {"days": 5, "lines": []}
-    c_days = int(parsed.get("days", 5) or 5)
-    c_days_str = f"{c_days} Day" if c_days == 1 else f"{c_days} Days"
-    out = []
-    for row in (parsed.get("lines") or []):
-        nm = str(row.get("name", "") or "").strip()
-        if not nm:
-            continue
-        dos = str(row.get("dosage", "") or "").strip()
-        ml = str(row.get("ml", "") or "").strip()
-        if ml and ml not in dos:
-            dos = f"{ml} · {dos}" if dos else ml
-        cd = "".join(ch for ch in str(row.get("custom_days", "") or "") if ch.isdigit())
-        days_str = (f"{int(cd)} Day" if int(cd) == 1 else f"{int(cd)} Days") if cd else ("1 Day" if dos.upper() == "STAT" else c_days_str)
-        out.append({"name": nm, "dosage": dos, "days": days_str, "food": str(row.get("food", "") or "").strip()})
-    return out, c_days_str
 
 # =============================================================================
 # SECTION 1: DOCTOR DESK
@@ -845,217 +845,311 @@ if is_doctor_desk:
     col_entry, col_preview = st.columns([1.15, 1.0], gap="medium")
 
     with col_entry:
-        st.markdown('<div class="vitals-strip">', unsafe_allow_html=True)
-        p1, p2, p3, p4 = st.columns([2.2, 0.9, 1.0, 1.5])
-        pt_name = p1.text_input("Patient Name*", placeholder="Patient full name", key=f"d_pt_{rx_key}")
-        pt_age = p2.text_input("Age", placeholder="42 Y", key=f"d_age_{rx_key}")
-        pt_gender = p3.selectbox("Sex", ["Male", "Female", "Other"], key=f"d_sex_{rx_key}")
-        doc_name = p4.text_input("Doctor", value=DOCTOR_NAME, key=f"d_doc_{rx_key}")
+        if True:
+            st.markdown('<div class="vitals-strip">', unsafe_allow_html=True)
+            p1, p2, p3, p4 = st.columns([2.2, 0.9, 1.0, 1.5])
+            pt_name = p1.text_input("Patient Name*", placeholder="Patient full name", key=f"d_pt_{rx_key}")
+            pt_age = p2.text_input("Age", placeholder="42 Y", key=f"d_age_{rx_key}")
+            pt_gender = p3.selectbox("Sex", ["Male", "Female", "Other"], key=f"d_sex_{rx_key}")
+            doc_name = p4.text_input("Doctor", value=DOCTOR_NAME, key=f"d_doc_{rx_key}")
 
-        v1, v2, v3, v4 = st.columns(4)
-        pt_bp = v1.text_input("BP", placeholder="120/80", key=f"d_bp_{rx_key}")
-        pt_temp = v2.text_input("Temp", placeholder="98.6", key=f"d_tmp_{rx_key}")
-        pt_pulse = v3.text_input("Pulse/SpO2", placeholder="78/99%", key=f"d_pls_{rx_key}")
-        pt_rbs = v4.text_input("RBS", placeholder="110", key=f"d_rbs_{rx_key}")
-        st.markdown('</div>', unsafe_allow_html=True)
+            v1, v2, v3, v4 = st.columns(4)
+            pt_bp = v1.text_input("BP", placeholder="120/80", key=f"d_bp_{rx_key}")
+            pt_temp = v2.text_input("Temp", placeholder="98.6", key=f"d_tmp_{rx_key}")
+            pt_pulse = v3.text_input("Pulse/SpO2", placeholder="78/99%", key=f"d_pls_{rx_key}")
+            pt_rbs = v4.text_input("RBS", placeholder="110", key=f"d_rbs_{rx_key}")
+            st.markdown('</div>', unsafe_allow_html=True)
 
-        dc1, dc2 = st.columns(2)
-        pt_diag = dc1.text_area("Diagnosis", height=54, placeholder="Diagnosis...", key=f"d_diag_{rx_key}")
-        pt_comp = dc2.text_area("Complaints", height=54, placeholder="Symptoms...", key=f"d_comp_{rx_key}")
+            dc1, dc2 = st.columns(2)
+            pt_diag = dc1.text_area("Diagnosis", height=54, placeholder="Diagnosis...", key=f"d_diag_{rx_key}")
+            pt_comp = dc2.text_area("Complaints", height=54, placeholder="Symptoms...", key=f"d_comp_{rx_key}")
 
-        init_payload = json.dumps({"days": 5, "lines": default_lines})
-        rx_json_raw = st.text_input("RX_DATA_SYNC", value=init_payload, key=f"rx_sync_{rx_key}", label_visibility="collapsed")
-        st.markdown("""<style>div[data-testid="stTextInput"]:has(input[aria-label="RX_DATA_SYNC"]){position:absolute!important;left:-9999px!important;opacity:0!important;}</style>""", unsafe_allow_html=True)
-        safe_b64 = base64.b64encode(init_payload.encode("utf-8")).decode("utf-8")
-        med_catalog_json = json.dumps(get_medicine_list()).replace("</", "<\\/")
+            init_payload = json.dumps({"days": 5, "lines": default_lines})
+            rx_json_raw = st.text_input("RX_DATA_SYNC", value=init_payload, key=f"rx_sync_{rx_key}", label_visibility="collapsed")
+            st.markdown("""<style>div[data-testid="stTextInput"]:has(input[aria-label="RX_DATA_SYNC"]){position:absolute!important;left:-9999px!important;opacity:0!important;}</style>""", unsafe_allow_html=True)
+            safe_b64 = base64.b64encode(init_payload.encode("utf-8")).decode("utf-8")
+            med_catalog_json = json.dumps(get_medicine_list()).replace("</", "<\\/")
 
-        components.html(f"""
-        <!DOCTYPE html><html><head><meta charset="utf-8"><style>
-            *{{box-sizing:border-box;font-family:Arial,sans-serif;}}
-            body{{margin:0;padding:2px;background:transparent;color:#0f172a;}}
-            .rx-top-bar{{background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:7px 9px;margin-bottom:6px;}}
-            .rx-bar-row{{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-bottom:5px;}}
-            .rx-bar-row:last-child{{margin-bottom:0;}}
-            .rx-grp-lbl{{font-size:11px;font-weight:800;color:#0f766e;text-transform:uppercase;}}
-            .pill{{background:#fff;border:1px solid #94a3b8;border-radius:6px;padding:3px 7px;font-size:11.5px;font-weight:700;cursor:pointer;}}
-            .pill.selected{{background:#0f766e;border-color:#0f766e;color:#fff;}}
-            .rx-line-row{{display:flex;align-items:center;gap:5px;padding:4px 6px;margin-bottom:4px;border-bottom:1px solid #cbd5e1;border-radius:6px;background:#fff;}}
-            .rx-line-row.active-line{{background:#ccfbf1;outline:1.5px solid #0f766e;}}
-            .med-inp{{flex:1;min-width:120px;background:transparent;border:none;border-bottom:1px dashed #94a3b8;font-size:13px;font-weight:700;padding:2px 4px;outline:none;color:#0f172a;}}
-            .badge{{background:#f1f5f9;border:1px solid #94a3b8;font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px;}}
-            .days-inp{{width:46px;background:#f1f5f9;border:1px solid #94a3b8;font-size:11px;font-weight:700;padding:2px 3px;border-radius:5px;text-align:center;}}
-            .add-btn{{margin-top:4px;background:#f0fdfa;border:1px dashed #0f766e;color:#0f766e;font-size:12px;font-weight:800;padding:4px 10px;border-radius:7px;cursor:pointer;}}
-            .drop-item:hover{{background:#ccfbf1;color:#0f766e;}}
-        </style></head><body>
-            <div class="rx-top-bar">
-                <div class="rx-bar-row" style="justify-content:space-between;border-bottom:1px dashed #99f6e4;padding-bottom:4px;">
-                    <span class="rx-grp-lbl">Quick Pick ({len(get_medicine_list())}):</span>
-                    <div style="position:relative;flex:1;max-width:320px;">
-                        <input type="text" id="medSearch" placeholder="Type letter/name (Dolo, Pan...)" autocomplete="off" style="width:100%;border:1.5px solid #0f766e;border-radius:6px;padding:4px 8px;font-size:12.5px;font-weight:700;" />
-                        <div id="medDrop" style="display:none;position:absolute;top:30px;left:0;right:0;max-height:175px;overflow-y:auto;background:#fff;border:1.5px solid #0f766e;border-radius:6px;z-index:9999;box-shadow:0 6px 16px rgba(0,0,0,0.15);"></div>
+            components.html(f"""
+            <!DOCTYPE html><html><head><meta charset="utf-8"><style>
+                *{{box-sizing:border-box;font-family:Arial,sans-serif;}}
+                body{{margin:0;padding:2px;background:transparent;color:#0f172a;}}
+                .rx-top-bar{{background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:7px 9px;margin-bottom:6px;}}
+                .rx-bar-row{{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-bottom:5px;}}
+                .rx-bar-row:last-child{{margin-bottom:0;}}
+                .rx-grp-lbl{{font-size:11px;font-weight:800;color:#0f766e;text-transform:uppercase;}}
+                .pill{{background:#fff;border:1px solid #94a3b8;border-radius:6px;padding:3px 7px;font-size:11.5px;font-weight:700;cursor:pointer;}}
+                .pill.selected{{background:#0f766e;border-color:#0f766e;color:#fff;}}
+                .rx-line-row{{display:flex;align-items:center;gap:5px;padding:4px 6px;margin-bottom:4px;border-bottom:1px solid #cbd5e1;border-radius:6px;background:#fff;}}
+                .rx-line-row.active-line{{background:#ccfbf1;outline:1.5px solid #0f766e;}}
+                .med-inp{{flex:1;min-width:120px;background:transparent;border:none;border-bottom:1px dashed #94a3b8;font-size:13px;font-weight:700;padding:2px 4px;outline:none;color:#0f172a;}}
+                .badge{{background:#f1f5f9;border:1px solid #94a3b8;font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px;}}
+                .days-inp{{width:46px;background:#f1f5f9;border:1px solid #94a3b8;font-size:11px;font-weight:700;padding:2px 3px;border-radius:5px;text-align:center;}}
+                .add-btn{{margin-top:4px;background:#f0fdfa;border:1px dashed #0f766e;color:#0f766e;font-size:12px;font-weight:800;padding:4px 10px;border-radius:7px;cursor:pointer;}}
+                .drop-item:hover{{background:#ccfbf1;color:#0f766e;}}
+            </style></head><body>
+                <div class="rx-top-bar">
+                    <div class="rx-bar-row" style="justify-content:space-between;border-bottom:1px dashed #99f6e4;padding-bottom:4px;">
+                        <span class="rx-grp-lbl">Quick Pick ({len(get_medicine_list())}):</span>
+                        <div style="position:relative;flex:1;max-width:320px;">
+                            <input type="text" id="medSearch" placeholder="Type letter/name (Dolo, Pan...)" autocomplete="off" style="width:100%;border:1.5px solid #0f766e;border-radius:6px;padding:4px 8px;font-size:12.5px;font-weight:700;" />
+                            <div id="medDrop" style="display:none;position:absolute;top:30px;left:0;right:0;max-height:175px;overflow-y:auto;background:#fff;border:1.5px solid #0f766e;border-radius:6px;z-index:9999;box-shadow:0 6px 16px rgba(0,0,0,0.15);"></div>
+                        </div>
+                    </div>
+                    <div class="rx-bar-row">
+                        <span class="rx-grp-lbl">Dose:</span>
+                        <div id="dosageRadios" style="display:inline-flex;flex-wrap:wrap;gap:3px;"></div>
+                        <div style="margin-left:auto;display:inline-flex;align-items:center;gap:3px;background:#fff;border:1.5px solid #0f766e;border-radius:6px;padding:1px 6px;">
+                            <input type="number" id="commonDays" min="1" max="90" value="5" style="width:34px;border:none;font-weight:800;text-align:center;" />
+                            <span style="font-size:11px;font-weight:800;color:#0f766e;">d</span>
+                        </div>
+                    </div>
+                    <div class="rx-bar-row">
+                        <span class="rx-grp-lbl">Time:</span>
+                        <div id="timingRadios" style="display:inline-flex;flex-wrap:wrap;gap:3px;"></div>
                     </div>
                 </div>
-                <div class="rx-bar-row">
-                    <span class="rx-grp-lbl">Dose:</span>
-                    <div id="dosageRadios" style="display:inline-flex;flex-wrap:wrap;gap:3px;"></div>
-                    <div style="margin-left:auto;display:inline-flex;align-items:center;gap:3px;background:#fff;border:1.5px solid #0f766e;border-radius:6px;padding:1px 6px;">
-                        <input type="number" id="commonDays" min="1" max="90" value="5" style="width:34px;border:none;font-weight:800;text-align:center;" />
-                        <span style="font-size:11px;font-weight:800;color:#0f766e;">d</span>
-                    </div>
-                </div>
-                <div class="rx-bar-row">
-                    <span class="rx-grp-lbl">Time:</span>
-                    <div id="timingRadios" style="display:inline-flex;flex-wrap:wrap;gap:3px;"></div>
-                </div>
-            </div>
-            <div id="linesWrap" style="max-height:210px;overflow-y:auto;padding:2px 4px 2px 0;"></div>
-            <button type="button" class="add-btn" onclick="addLine()">+ Add Line</button>
-            <script>
-            const DOSAGE_OPTS = ["1-1-1","1-0-1","1-0-0","0-0-1","0-1-0","STAT"];
-            const TIMING_OPTS = ["After Food","Before Food","IM","IV","IM / IV","SOS"];
-            const MED_CATALOG = {med_catalog_json};
-            let state = {{days:5,lines:[{{name:"",dosage:"",food:"",ml:"",custom_days:""}},{{name:"",dosage:"",food:"",ml:"",custom_days:""}},{{name:"",dosage:"",food:"",ml:"",custom_days:""}},{{name:"",dosage:"",food:"",ml:"",custom_days:""}}]}};
-            try {{ const d = JSON.parse(atob("{safe_b64}")); if(d && Array.isArray(d.lines)) state = d; }} catch(e){{}}
-            let activeIdx = 0;
-            function readFields(){{
-                try{{
-                    const doc = window.parent.document;
-                    const g = (lbl) => {{
-                        const el = doc.querySelector('input[aria-label="' + lbl + '"]') || doc.querySelector('textarea[aria-label="' + lbl + '"]');
-                        return el ? (el.value || "") : "";
-                    }};
-                    const sel = doc.querySelector('div[data-testid="stSelectbox"]');
-                    const stxt = sel ? (sel.innerText || "") : "";
-                    const sex = stxt.includes("Female") ? "Female" : (stxt.includes("Other") ? "Other" : "Male");
-                    return {{
-                        patient_name: g("Patient Name*"), age: g("Age"), gender: sex,
-                        bp: g("BP"), temp: g("Temp"), pulse_spo2: g("Pulse/SpO2"), rbs: g("RBS"),
-                        diagnosis: g("Diagnosis"), complaints: g("Complaints"), advice_notes: g("Advice")
-                    }};
-                }}catch(e){{ return {{}}; }}
-            }}
-            function syncParent(){{
-                const payload = Object.assign({{}}, state, readFields());
-                try{{ window.parent.__LG_LATEST_RX_STATE = JSON.stringify(state); }}catch(e){{}}
-                try{{ window.parent.postMessage({{type:"LG_RX_LIVE", payload:payload}}, "*"); }}catch(e){{}}
-                try{{
-                    const inp = window.parent.document.querySelector('input[aria-label="RX_DATA_SYNC"]');
-                    if(inp){{
-                        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,"value").set;
-                        setter.call(inp, JSON.stringify(state));
-                        inp.dispatchEvent(new Event("input",{{bubbles:true}}));
-                        inp.dispatchEvent(new Event("change",{{bubbles:true}}));
-                    }}
-                }}catch(e){{}}
-            }}
-            function renderRadios(){{
-                const cur = state.lines[activeIdx] || {{}};
-                const dr = document.getElementById("dosageRadios"); dr.innerHTML = "";
-                DOSAGE_OPTS.forEach(v => {{
-                    const b = document.createElement("div");
-                    b.className = "pill" + (cur.dosage===v?" selected":"");
-                    b.textContent = v;
-                    b.onclick = () => {{ cur.dosage = cur.dosage===v?"":v; renderAll(); syncParent(); }};
-                    dr.appendChild(b);
-                }});
-                const tr = document.getElementById("timingRadios"); tr.innerHTML = "";
-                TIMING_OPTS.forEach(v => {{
-                    const b = document.createElement("div");
-                    b.className = "pill" + (cur.food===v?" selected":"");
-                    b.textContent = v;
-                    b.onclick = () => {{ cur.food = cur.food===v?"":v; renderAll(); syncParent(); }};
-                    tr.appendChild(b);
-                }});
-                ["5 ml","10 ml","15 ml","20 ml"].forEach(v => {{
-                    const b = document.createElement("div");
-                    b.className = "pill" + (cur.ml===v?" selected":"");
-                    b.textContent = v;
-                    b.onclick = () => {{ cur.ml = cur.ml===v?"":v; renderAll(); syncParent(); }};
-                    tr.appendChild(b);
-                }});
-                document.getElementById("commonDays").value = state.days || 5;
-            }}
-            function setActiveRow(idx){{
-                activeIdx = idx;
-                document.querySelectorAll(".rx-line-row").forEach((r, i) => {{
-                    if(i === idx) r.classList.add("active-line");
-                    else r.classList.remove("active-line");
-                }});
-                renderRadios();
-            }}
-            function renderLines(){{
-                const wrap = document.getElementById("linesWrap"); wrap.innerHTML = "";
-                if (!state.lines.length) state.lines.push({{name:"",dosage:"",food:"",ml:"",custom_days:""}});
-                state.lines.forEach((line, idx) => {{
-                    const row = document.createElement("div");
-                    row.className = "rx-line-row" + (idx===activeIdx?" active-line":"");
-                    row.style.cssText = "padding:7px 8px;margin-bottom:6px;gap:8px;";
-                    row.onclick = () => {{ if(activeIdx !== idx) setActiveRow(idx); }};
-                    const num = document.createElement("span"); num.textContent = (idx+1)+"."; num.style.cssText="font-weight:800;color:#1e3a4c;width:22px;";
-                    const inp = document.createElement("input"); inp.className="med-inp"; inp.placeholder="Medicine / Inj Name..."; inp.value=line.name||"";
-                    inp.onfocus = () => {{ if(activeIdx !== idx) setActiveRow(idx); }};
-                    inp.oninput = (e) => {{ state.lines[idx].name = e.target.value; syncParent(); }};
-                    const dBadge = document.createElement("span"); dBadge.className="badge"; dBadge.textContent=[line.ml,line.dosage].filter(Boolean).join("·")||"Dose";
-                    const tBadge = document.createElement("span"); tBadge.className="badge"; tBadge.textContent=line.food||"Time";
-                    const cDays = document.createElement("input"); cDays.className="days-inp"; cDays.placeholder=(state.days||5)+"d"; cDays.value=line.custom_days||""; cDays.tabIndex=-1;
-                    cDays.oninput = (e) => {{ state.lines[idx].custom_days = e.target.value; syncParent(); }};
-                    const delBtn = document.createElement("button");
-                    delBtn.type = "button"; delBtn.textContent = "✕";
-                    delBtn.style.cssText = "border:none;background:#fee2e2;color:#991b1b;font-weight:800;border-radius:6px;padding:2px 7px;cursor:pointer;";
-                    delBtn.onclick = (ev) => {{
-                        ev.stopPropagation();
-                        state.lines.splice(idx, 1);
-                        if (!state.lines.length) state.lines.push({{name:"",dosage:"",food:"",ml:"",custom_days:""}});
-                        activeIdx = Math.min(activeIdx, state.lines.length - 1);
-                        renderAll(); syncParent();
-                    }};
-                    row.append(num, inp, dBadge, tBadge, cDays, delBtn);
-                    wrap.appendChild(row);
-                }});
-            }}
-            function renderAll(){{ renderRadios(); renderLines(); }}
-            function addLine(){{
-                state.lines.push({{name:"",dosage:"",food:"",ml:"",custom_days:""}});
-                activeIdx = state.lines.length - 1;
-                renderAll(); syncParent();
-            }}
-            document.getElementById("commonDays").oninput = (e) => {{ const v = parseInt(e.target.value,10); state.days = (!isNaN(v)&&v>0)?v:5; syncParent(); }};
-            const sInp = document.getElementById("medSearch"), drop = document.getElementById("medDrop");
-            function showMatches(qStr){{
-                const q = (qStr||"").trim().toLowerCase();
-                const matches = !q ? MED_CATALOG : MED_CATALOG.filter(m => m.toLowerCase().includes(q));
-                drop.innerHTML = "";
-                matches.slice(0, 120).forEach(m => {{
-                    const div = document.createElement("div");
-                    div.className = "drop-item";
-                    div.style.cssText="padding:5px 9px;font-size:12px;font-weight:700;cursor:pointer;border-bottom:1px solid #e2e8f0;";
-                    div.textContent = m;
-                    div.onmousedown = (ev) => {{
-                        ev.preventDefault();
-                        let tIdx = state.lines.findIndex(l => !(l.name||"").trim());
-                        if(tIdx === -1){{ state.lines.push({{name:m,dosage:"",food:"",ml:"",custom_days:""}}); tIdx = state.lines.length-1; }}
-                        else state.lines[tIdx].name = m;
-                        activeIdx = tIdx; renderAll(); syncParent(); sInp.value=""; drop.style.display="none";
-                    }};
-                    drop.appendChild(div);
-                }});
-                drop.style.display = matches.length ? "block" : "none";
-            }}
-            sInp.onfocus = () => showMatches(sInp.value);
-            sInp.oninput = (e) => showMatches(e.target.value);
-            sInp.onblur = () => setTimeout(() => drop.style.display="none", 160);
-            setInterval(syncParent, 250);
-            renderAll();
-            </script>
-        </body></html>
-        """, height=355, scrolling=False)
+                <div id="linesWrap" style="max-height:210px;overflow-y:auto;padding:2px 4px 2px 0;"></div>
+                <button type="button" class="add-btn" onclick="addLine()">+ Add Line</button>
+                <script>
+                const DOSAGE_OPTS = ["1-1-1","1-0-1","1-0-0","0-0-1","0-1-0","STAT"];
+                const TIMING_OPTS = ["After Food","Before Food","IM","IV","IM / IV","SOS"];
+                const MED_CATALOG = {med_catalog_json};
+                let state = {{days:5,lines:[{{name:"",dosage:"",food:"",ml:"",custom_days:""}},{{name:"",dosage:"",food:"",ml:"",custom_days:""}},{{name:"",dosage:"",food:"",ml:"",custom_days:""}},{{name:"",dosage:"",food:"",ml:"",custom_days:""}}]}};
+                try {{ const d = JSON.parse(atob("{safe_b64}")); if(d && Array.isArray(d.lines)) state = d; }} catch(e){{}}
+                let activeIdx = 0;
+                function readFields(){{
+                    try{{
+                        const doc = window.parent.document;
+                        const g = (lbl) => {{
+                            const el = doc.querySelector('input[aria-label="' + lbl + '"]') || doc.querySelector('textarea[aria-label="' + lbl + '"]');
+                            return el ? (el.value || "") : "";
+                        }};
+                        const sel = doc.querySelector('div[data-testid="stSelectbox"]');
+                        const stxt = sel ? (sel.innerText || "") : "";
+                        const sex = stxt.includes("Female") ? "Female" : (stxt.includes("Other") ? "Other" : "Male");
+                        return {{
+                            patient_name: g("Patient Name*"),
+                            age: g("Age"),
+                            gender: sex,
+                            bp: g("BP"),
+                            temp: g("Temp"),
+                            pulse_spo2: g("Pulse/SpO2"),
+                            rbs: g("RBS"),
+                            diagnosis: g("Diagnosis"),
+                            complaints: g("Complaints"),
+                            advice_notes: g("Advice")
+                        }};
+                    }}catch(e){{ return {{}}; }}
+                }}
+                function syncParent(){{
+                    const payload = Object.assign({{}}, state, readFields());
+                    try{{ window.parent.__LG_LATEST_RX_STATE = JSON.stringify(state); }}catch(e){{}}
+                    try{{ window.parent.postMessage({{type:"LG_RX_LIVE", payload:payload}}, "*"); }}catch(e){{}}
+                    try{{
+                        const inp = window.parent.document.querySelector('input[aria-label="RX_DATA_SYNC"]');
+                        if(inp){{
+                            const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,"value").set;
+                            setter.call(inp, JSON.stringify(state));
+                            inp.dispatchEvent(new Event("input",{{bubbles:true}}));
+                            inp.dispatchEvent(new Event("change",{{bubbles:true}}));
+                        }}
+                    }}catch(e){{}}
+                }}
+                function renderRadios(){{
+                    const cur = state.lines[activeIdx] || {{}};
+                    const dr = document.getElementById("dosageRadios"); dr.innerHTML = "";
+                    DOSAGE_OPTS.forEach(v => {{
+                        const b = document.createElement("div");
+                        b.className = "pill" + (cur.dosage===v?" selected":"");
+                        b.textContent = v;
+                        b.onclick = () => {{ cur.dosage = cur.dosage===v?"":v; renderAll(); syncParent(); }};
+                        dr.appendChild(b);
+                    }});
+                    const tr = document.getElementById("timingRadios"); tr.innerHTML = "";
+                    TIMING_OPTS.forEach(v => {{
+                        const b = document.createElement("div");
+                        b.className = "pill" + (cur.food===v?" selected":"");
+                        b.textContent = v;
+                        b.onclick = () => {{ cur.food = cur.food===v?"":v; renderAll(); syncParent(); }};
+                        tr.appendChild(b);
+                    }});
+                    ["5 ml","10 ml","15 ml","20 ml"].forEach(v => {{
+                        const b = document.createElement("div");
+                        b.className = "pill" + (cur.ml===v?" selected":"");
+                        b.textContent = v;
+                        b.onclick = () => {{ cur.ml = cur.ml===v?"":v; renderAll(); syncParent(); }};
+                        tr.appendChild(b);
+                    }});
+                    document.getElementById("commonDays").value = state.days || 5;
+                }}
+                function setActiveRow(idx){{
+                    activeIdx = idx;
+                    document.querySelectorAll(".rx-line-row").forEach((r, i) => {{
+                        if(i === idx) r.classList.add("active-line");
+                        else r.classList.remove("active-line");
+                    }});
+                    renderRadios();
+                }}
+                function renderLines(){{
+                    const wrap = document.getElementById("linesWrap"); wrap.innerHTML = "";
+                    if (!state.lines.length) state.lines.push({{name:"",dosage:"",food:"",ml:"",custom_days:""}});
+                    state.lines.forEach((line, idx) => {{
+                        const row = document.createElement("div");
+                        row.className = "rx-line-row" + (idx===activeIdx?" active-line":"");
+                        row.style.cssText = "padding:7px 8px;margin-bottom:6px;gap:8px;";
+                        row.onclick = () => {{ if(activeIdx !== idx) setActiveRow(idx); }};
+                        const num = document.createElement("span"); num.textContent = (idx+1)+"."; num.style.cssText="font-weight:800;color:#1e3a4c;width:22px;";
+                        const inp = document.createElement("input"); inp.className="med-inp"; inp.placeholder="Medicine / Inj Name..."; inp.value=line.name||"";
+                        inp.style.cssText = "padding:4px 6px;font-size:13px;";
+                        inp.onfocus = () => {{ if(activeIdx !== idx) setActiveRow(idx); }};
+                        inp.oninput = (e) => {{ state.lines[idx].name = e.target.value; syncParent(); }};
+                        inp.onkeydown = (e) => {{
+                            if (e.key === "Tab" && !e.shiftKey) {{
+                                e.preventDefault();
+                                let nextIdx = idx + 1;
+                                if (nextIdx >= state.lines.length) {{
+                                    state.lines.push({{name:"",dosage:"",food:"",ml:"",custom_days:""}});
+                                }}
+                                activeIdx = nextIdx;
+                                renderAll();
+                                syncParent();
+                                setTimeout(() => {{
+                                    const allInps = document.querySelectorAll(".med-inp");
+                                    if (allInps[nextIdx]) {{ allInps[nextIdx].focus(); allInps[nextIdx].scrollIntoView({{block:"nearest"}}); }}
+                                }}, 25);
+                            }}
+                        }};
+                        const dBadge = document.createElement("span"); dBadge.className="badge"; dBadge.style.cssText="padding:3px 8px;"; dBadge.textContent=[line.ml,line.dosage].filter(Boolean).join("·")||"Dose";
+                        const tBadge = document.createElement("span"); tBadge.className="badge"; tBadge.style.cssText="padding:3px 8px;"; tBadge.textContent=line.food||"Time";
+                        const cDays = document.createElement("input"); cDays.className="days-inp"; cDays.style.cssText="width:52px;padding:3px 4px;"; cDays.placeholder=(state.days||5)+"d"; cDays.value=line.custom_days||""; cDays.tabIndex=-1;
+                        cDays.oninput = (e) => {{ state.lines[idx].custom_days = e.target.value; syncParent(); }};
+                        const delBtn = document.createElement("button");
+                        delBtn.type = "button";
+                        delBtn.textContent = "✕";
+                        delBtn.title = "Remove line";
+                        delBtn.style.cssText = "border:none;background:#fee2e2;color:#991b1b;font-weight:800;border-radius:6px;padding:2px 7px;cursor:pointer;";
+                        delBtn.onclick = (ev) => {{
+                            ev.stopPropagation();
+                            state.lines.splice(idx, 1);
+                            if (!state.lines.length) state.lines.push({{name:"",dosage:"",food:"",ml:"",custom_days:""}});
+                            activeIdx = Math.min(activeIdx, state.lines.length - 1);
+                            renderAll();
+                            syncParent();
+                        }};
+                        row.append(num, inp, dBadge, tBadge, cDays, delBtn);
+                        wrap.appendChild(row);
+                    }});
+                }}
+                function renderAll(){{ renderRadios(); renderLines(); }}
+                function addLine(){{
+                    state.lines.push({{name:"",dosage:"",food:"",ml:"",custom_days:""}});
+                    activeIdx = state.lines.length - 1;
+                    renderAll();
+                    syncParent();
+                    const wrap = document.getElementById("linesWrap");
+                    if (wrap) wrap.scrollTop = wrap.scrollHeight;
+                }}
+                document.getElementById("commonDays").oninput = (e) => {{ const v = parseInt(e.target.value,10); state.days = (!isNaN(v)&&v>0)?v:5; syncParent(); }};
+                const sInp = document.getElementById("medSearch"), drop = document.getElementById("medDrop");
+                function showMatches(qStr){{
+                    const q = (qStr||"").trim().toLowerCase();
+                    const matches = !q ? MED_CATALOG : MED_CATALOG.filter(m => m.toLowerCase().includes(q));
+                    drop.innerHTML = "";
+                    matches.slice(0, 120).forEach(m => {{
+                        const div = document.createElement("div");
+                        div.className = "drop-item";
+                        div.style.cssText="padding:5px 9px;font-size:12px;font-weight:700;cursor:pointer;border-bottom:1px solid #e2e8f0;";
+                        div.textContent = m;
+                        div.onmousedown = (ev) => {{
+                            ev.preventDefault();
+                            let tIdx = state.lines.findIndex(l => !(l.name||"").trim());
+                            if(tIdx === -1){{ state.lines.push({{name:m,dosage:"",food:"",ml:"",custom_days:""}}); tIdx = state.lines.length-1; }}
+                            else state.lines[tIdx].name = m;
+                            activeIdx = tIdx; renderAll(); syncParent(); sInp.value=""; drop.style.display="none";
+                        }};
+                        drop.appendChild(div);
+                    }});
+                    drop.style.display = matches.length ? "block" : "none";
+                }}
+                sInp.onfocus = () => showMatches(sInp.value);
+                sInp.oninput = (e) => showMatches(e.target.value);
+                sInp.onblur = () => setTimeout(() => drop.style.display="none", 160);
+                setInterval(syncParent, 250);
+                renderAll();
+                </script>
+            </body></html>
+            """, height=355, scrolling=False)
 
-        advice_notes = st.text_area("Advice", height=54, placeholder="• CBC, RBS • Review after 5 days", key=f"d_adv_{rx_key}")
+            advice_notes = st.text_area("Advice", height=54, placeholder="• CBC, RBS • Review after 5 days", key=f"d_adv_{rx_key}")
+
+
+    def _build_clean_meds(raw_json):
+        try:
+            parsed = json.loads(str(raw_json or "{}"))
+        except Exception:
+            parsed = {"days": 5, "lines": []}
+        c_days = int(parsed.get("days", 5) or 5)
+        c_days_str = f"{c_days} Day" if c_days == 1 else f"{c_days} Days"
+        out = []
+        for row in (parsed.get("lines") or []):
+            nm = str(row.get("name", "") or "").strip()
+            if not nm:
+                continue
+            dos = str(row.get("dosage", "") or "").strip()
+            ml = str(row.get("ml", "") or "").strip()
+            if ml and ml not in dos:
+                dos = f"{ml} · {dos}" if dos else ml
+            cd = "".join(ch for ch in str(row.get("custom_days", "") or "") if ch.isdigit())
+            days_str = (f"{int(cd)} Day" if int(cd) == 1 else f"{int(cd)} Days") if cd else ("1 Day" if dos.upper() == "STAT" else c_days_str)
+            out.append({"name": nm, "dosage": dos, "days": days_str, "food": str(row.get("food", "") or "").strip()})
+        return out, c_days_str
+
+    print_sub = False
+    fwd_sub = False
+    if print_sub or fwd_sub:
+        clean_meds, c_days_str = _build_clean_meds(rx_json_raw)
+        is_fwd = bool(fwd_sub)
+        new_rx = {
+            "entry_id": f"RX-{today_s.replace('-', '')}-{next_tok}",
+            "token_no": next_tok,
+            "date": today_s,
+            "patient_name": pt_name.strip() or f"Patient #{next_tok}",
+            "age": pt_age.strip(),
+            "gender": pt_gender,
+            "doctor_name": doc_name.strip() or DOCTOR_NAME,
+            "bp": pt_bp.strip(),
+            "temp": pt_temp.strip(),
+            "pulse_spo2": pt_pulse.strip(),
+            "rbs": pt_rbs.strip(),
+            "diagnosis": pt_diag.strip(),
+            "complaints": pt_comp.strip(),
+            "common_days": c_days_str,
+            "medicines_json": clean_meds,
+            "advice_notes": advice_notes.strip(),
+            "status": "FORWARDED_TO_PHARMACY" if is_fwd else "PRINTED",
+            "created_at": now_ist_str(),
+            "updated_at": now_ist_str(),
+        }
+        st.session_state["clinic_rx_list"] = rx_list + [new_rx]
+        patch_hub_rx(new_rx)
+        st.session_state["_doc_fver"] = fver + 1
+        if is_fwd:
+            st.session_state.pop("doc_print_preview", None)
+            st.session_state["_doc_msg"] = f"✅ Token #{next_tok} ({new_rx['patient_name']}) forwarded to Pharmacy Desk!"
+        else:
+            st.session_state.pop("doc_print_preview", None)
+            st.session_state["_auto_trigger_print"] = True
+            st.session_state["_doc_msg"] = f"🖨️ Token #{next_tok} ({new_rx['patient_name']}) saved & print triggered!"
+        post_backend_async({"action": "doctor_forward_pharmacy" if is_fwd else "save_prescription", **new_rx})
+        st.rerun()
 
     with col_preview:
         st.markdown('<div class="preview-card"><div class="preview-hdr"><span>📄 Live Letterhead Preview</span><span>A4</span></div>', unsafe_allow_html=True)
+        auto_print_now = bool(st.session_state.pop("_trigger_live_print", False))
         live_seed = {
-            "days": 5, "lines": [],
+            "days": 5,
+            "lines": [],
             "patient_name": st.session_state.get(f"d_pt_{rx_key}", ""),
             "age": st.session_state.get(f"d_age_{rx_key}", ""),
             "gender": st.session_state.get(f"d_sex_{rx_key}", "Male"),
@@ -1066,6 +1160,7 @@ if is_doctor_desk:
             "diagnosis": st.session_state.get(f"d_diag_{rx_key}", ""),
             "complaints": st.session_state.get(f"d_comp_{rx_key}", ""),
             "advice_notes": st.session_state.get(f"d_adv_{rx_key}", ""),
+            "auto_print": auto_print_now,
         }
         try:
             _sync_obj = json.loads(str(st.session_state.get(f"rx_sync_{rx_key}", "{}") or "{}"))
@@ -1087,13 +1182,15 @@ if is_doctor_desk:
         btn_fwd_pharm = b_col2.button("💊 Forward to Pharmacy", type="primary", key=f"fwd_pharm_{rx_key}", use_container_width=True)
         st.markdown('</div>', unsafe_allow_html=True)
 
-        if btn_print_only or btn_fwd_pharm:
-            is_fwd = bool(btn_fwd_pharm)
+        if btn_print_only:
+            st.session_state["_trigger_live_print"] = True
+            st.rerun()
+
+        if btn_fwd_pharm:
             clean_meds, c_days_str = _build_clean_meds(st.session_state.get(f"rx_sync_{rx_key}", "{}"))
             pt_val = str(st.session_state.get(f"d_pt_{rx_key}", "") or "").strip() or f"Patient #{next_tok}"
-            entry_id = f"RX-{today_s.replace('-', '')}-{next_tok}"
             new_rx = {
-                "entry_id": entry_id,
+                "entry_id": f"RX-{today_s.replace('-', '')}-{next_tok}",
                 "token_no": next_tok,
                 "date": today_s,
                 "patient_name": pt_val,
@@ -1109,34 +1206,18 @@ if is_doctor_desk:
                 "common_days": c_days_str,
                 "medicines_json": clean_meds,
                 "advice_notes": str(st.session_state.get(f"d_adv_{rx_key}", "") or "").strip(),
-                "status": "FORWARDED_TO_PHARMACY" if is_fwd else "PRINTED",
+                "status": "FORWARDED_TO_PHARMACY",
                 "created_at": now_ist_str(),
                 "updated_at": now_ist_str(),
             }
-            st.session_state["clinic_rx_list"] = [
-                r for r in st.session_state["clinic_rx_list"] if str(r.get("entry_id", "")) != entry_id
-            ] + [new_rx]
+            st.session_state["clinic_rx_list"] = st.session_state["clinic_rx_list"] + [new_rx]
             patch_hub_rx(new_rx)
             st.session_state["_doc_fver"] = fver + 1
-            if is_fwd:
-                st.session_state.pop("_print_rx_entry_id", None)
-                st.session_state["_doc_msg"] = f"✅ Token #{next_tok} ({pt_val}) saved & forwarded to Pharmacy Desk! Next token: #{next_tok + 1}"
-                post_backend_async({"action": "doctor_forward_pharmacy", **new_rx})
-            else:
-                st.session_state["_print_rx_entry_id"] = entry_id
-                st.session_state["_reprint_auto"] = True
-                st.session_state["_doc_msg"] = f"🖨️ Token #{next_tok} ({pt_val}) saved & print ready! Next token: #{next_tok + 1}"
-                post_backend_async({"action": "save_prescription", **new_rx})
+            st.session_state["_doc_msg"] = f"✅ Token #{next_tok} ({pt_val}) forwarded to Pharmacy Desk!"
+            post_backend_async({"action": "doctor_forward_pharmacy", **new_rx})
             st.rerun()
 
-    _print_eid = st.session_state.pop("_print_rx_entry_id", None)
-    if _print_eid:
-        _prx = next((r for r in st.session_state["clinic_rx_list"] if str(r.get("entry_id", "")) == str(_print_eid)), None)
-        if _prx:
-            st.markdown("---")
-            st.markdown(f"#### 🖨️ Printing Token #{_prx.get('token_no', '')} — {_prx.get('patient_name', '')}")
-            render_letterhead_prescription_print(_prx, auto_print=bool(st.session_state.pop("_reprint_auto", False)))
-
+    # Today's Prescription History ONLY (closed by default; old history is in Google Sheets)
     today_rx = [r for r in st.session_state["clinic_rx_list"] if normalize_iso_date(r.get("date", "")) == today_s]
     today_rx.sort(key=lambda r: int(float(r.get("token_no", 0) or 0)))
     latest_rx = today_rx[-1] if today_rx else None
@@ -1179,6 +1260,62 @@ if is_doctor_desk:
                 st.rerun()
         else:
             st.info("No prescriptions for today.")
+
+    if latest_rx and st.session_state.get("_editing_latest_rx", False):
+        target_rx = latest_rx
+        selected_rx_id = str(target_rx.get("entry_id", ""))
+        st.markdown("---")
+        render_letterhead_prescription_print(target_rx, auto_print=bool(st.session_state.pop("_reprint_auto", False)))
+        with st.expander("✏️ Edit Latest Prescription", expanded=True):
+            ed_pt = st.text_input("Patient Name", value=str(target_rx.get("patient_name", "")), key=f"ed_pt_{selected_rx_id}")
+            ed_diag = st.text_area("Diagnosis", value=str(target_rx.get("diagnosis", "")), height=58, key=f"ed_diag_{selected_rx_id}")
+            ed_comp = st.text_area("Complaints", value=str(target_rx.get("complaints", "")), height=58, key=f"ed_comp_{selected_rx_id}")
+            extra_rows_key = f"_ed_extra_rows_{selected_rx_id}"
+            extra_rows = int(st.session_state.get(extra_rows_key, 0))
+            cur_meds = list(_parse_medicines_list(target_rx.get("medicines_json", [])))
+            for _ in range(extra_rows):
+                cur_meds.append({"name": "", "dosage": "1-0-1", "food": "After Food", "days": "5 Days"})
+            med_catalog = get_medicine_list()
+            updated_meds = []
+            for m_i, m in enumerate(cur_meds):
+                mc1, mc2, mc3, mc4 = st.columns([2.5, 1.1, 1.1, 0.9])
+                existing_nm = str(m.get("name", "")).strip()
+                pick_opts = ["(Type / Custom)"] + med_catalog
+                pick_val = mc1.selectbox(
+                    f"Quick Pick {m_i+1}",
+                    pick_opts,
+                    index=pick_opts.index(existing_nm) if existing_nm in pick_opts else 0,
+                    key=f"ed_pick_{selected_rx_id}_{m_i}",
+                )
+                default_nm = existing_nm if existing_nm else ("" if pick_val == "(Type / Custom)" else pick_val)
+                nm = mc1.text_input(f"Med {m_i+1}", value=default_nm, placeholder="Medicine name...", key=f"ed_nm_{selected_rx_id}_{m_i}")
+                ds = mc2.text_input(f"Dosage {m_i+1}", value=str(m.get("dosage", "")), key=f"ed_ds_{selected_rx_id}_{m_i}")
+                fd = mc3.text_input(f"Timing {m_i+1}", value=str(m.get("food", "")), key=f"ed_fd_{selected_rx_id}_{m_i}")
+                dy = mc4.text_input(f"Days {m_i+1}", value=str(m.get("days", "")), key=f"ed_dy_{selected_rx_id}_{m_i}")
+                if nm.strip():
+                    updated_meds.append({"name": nm.strip(), "dosage": ds.strip(), "food": fd.strip(), "days": dy.strip()})
+            if st.button("➕ Add Medicine Row", key=f"ed_add_row_{selected_rx_id}"):
+                st.session_state[extra_rows_key] = extra_rows + 1
+                st.rerun()
+            ed_adv = st.text_area("Advice", value=str(target_rx.get("advice_notes", "")), height=58, key=f"ed_adv_{selected_rx_id}")
+            ac1, ac2, ac3 = st.columns(3)
+            save_sel = ac1.button("💾 Save Changes", type="primary", key=f"save_sel_{selected_rx_id}", use_container_width=True)
+            reprint_sel = ac2.button("🖨️ Save & Reprint", key=f"reprint_sel_{selected_rx_id}", use_container_width=True)
+            del_sel = ac3.button("🗑️ Delete", key=f"del_sel_{selected_rx_id}", use_container_width=True)
+            if save_sel or reprint_sel:
+                target_rx.update(patient_name=ed_pt.strip() or target_rx.get("patient_name", ""), diagnosis=ed_diag.strip(), complaints=ed_comp.strip(), medicines_json=updated_meds, advice_notes=ed_adv.strip(), updated_at=now_ist_str())
+                patch_hub_rx(target_rx)
+                post_backend_async({"action": "update_prescription", **target_rx})
+                if reprint_sel:
+                    st.session_state["_reprint_auto"] = True
+                st.rerun()
+            if del_sel:
+                st.session_state["clinic_rx_list"] = [r for r in st.session_state["clinic_rx_list"] if str(r.get("entry_id", "")) != selected_rx_id]
+                patch_hub_rx({}, delete_id=selected_rx_id)
+                post_backend_async({"action": "delete_prescription", "entry_id": selected_rx_id})
+                st.session_state["_editing_latest_rx"] = False
+                st.session_state.pop(f"_ed_extra_rows_{selected_rx_id}", None)
+                st.rerun()
 
 # =============================================================================
 # SECTION 2: PHARMACY DESK
