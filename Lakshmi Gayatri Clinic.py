@@ -182,7 +182,7 @@ st.markdown("""
         align-items: center;
     }
     @media print {
-        .top-banner, .stForm, .vitals-strip, .preview-hdr, .stButton, [data-testid="stExpander"], [data-testid="stMetric"] {
+        .top-banner, .vitals-strip, .preview-hdr, .stButton, [data-testid="stExpander"], [data-testid="stMetric"] {
             display: none !important;
         }
         .preview-card {
@@ -845,7 +845,7 @@ if is_doctor_desk:
     col_entry, col_preview = st.columns([1.15, 1.0], gap="medium")
 
     with col_entry:
-        with st.form(f"doc_form_{rx_key}", clear_on_submit=False):
+        if True:
             st.markdown('<div class="vitals-strip">', unsafe_allow_html=True)
             p1, p2, p3, p4 = st.columns([2.2, 0.9, 1.0, 1.5])
             pt_name = p1.text_input("Patient Name*", placeholder="Patient full name", key=f"d_pt_{rx_key}")
@@ -944,6 +944,7 @@ if is_doctor_desk:
                 }}
                 function syncParent(){{
                     const payload = Object.assign({{}}, state, readFields());
+                    try{{ window.parent.__LG_LATEST_RX_STATE = JSON.stringify(state); }}catch(e){{}}
                     try{{ window.parent.postMessage({{type:"LG_RX_LIVE", payload:payload}}, "*"); }}catch(e){{}}
                     try{{
                         const inp = window.parent.document.querySelector('input[aria-label="RX_DATA_SYNC"]');
