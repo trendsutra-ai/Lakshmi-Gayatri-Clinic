@@ -67,417 +67,15 @@ _LOGO_CANDIDATES = [
 ]
 
 DEFAULT_MEDICINES = [
-    "Oint, Abonil Lotion",
-    "Tab, Aceful-P",
-    "Tab, Acerus-P",
-    "Tab, Acerut-SP",
-    "Tab, Aciron 400",
-    "Tab, Aciron 800",
-    "Tab, Aldosmin 500 mg",
-    "Tab, Allegra 180",
-    "Syp, Alvect",
-    "Tab, Alzil 5",
-    "Tab, Amaryl MV 2",
-    "Inj, Amiza-250",
-    "Inj, Amiza-500",
-    "Tab, Amlokind 5",
-    "Tab, Amlokind-AT",
-    "Tab, Amlot 2.5",
-    "Tab, Amlot 5",
-    "Tab, Amlot-AT",
-    "Tab, Amoxirut-CV 625 LB",
-    "Tab, Apixaban Eliquis 2.5 mg",
-    "Syp, Aristozyme Liquid",
-    "Syp, Ascoril D Plus",
-    "Tab, Atim-800",
-    "Tab, Ativan 1",
-    "Tab, Atorcam 10",
-    "Tab, Atorcam 20",
-    "Tab, Atorcam 40",
-    "Inj, Avil",
-    "Tab, Azilstate 40",
-    "Tab, Azulix DM 10/2/500",
-    "Syp, Bayer's Tonic",
-    "Tab, Benadon 40",
-    "Tab, Benzonatate",
-    "Cap, Betacap TR 20",
-    "Cap, Betacap TR 40",
-    "Cap, Betacap TR 80",
-    "Syp, Betonin AST",
-    "Syp, Bi-Lin",
-    "Tab, Bilastic-M",
-    "Syp, Biltip Pregabalin Suspension",
-    "Syp, Broconex",
-    "Syp, Broncuvex",
-    "Syp, Broxwer LS",
-    "Neb, Budecort 0.5",
-    "Neb, Budemide 0.5",
-    "Inj, Buscogast",
-    "Tab, Calcimax Total",
-    "Tab, Calcirut-K27",
-    "Tab, Calimac",
-    "Tab, Calimax Total",
-    "Tab, Cam-D3 60000 IU",
-    "Syp, Camvit",
-    "Oint, Candid-B Cream",
-    "Oint, Candid-V Gel",
-    "Tab, Caripill",
-    "Syp, Caripill Syrup",
-    "Tab, Cefiza 200 LB",
-    "Syp, Cefiza Dry Syrup",
-    "Tab, Cefob 250",
-    "Inj, Cefom-S",
-    "Inj, Ceftriaxone 1 g",
-    "Inj, Ceftriaxone 500 mg",
-    "Tab, Ceftru 200",
-    "Syp, Ceftru DS Dry Syrup",
-    "Tab, Ceftru-CV",
-    "Tab, Cetina-100 DT",
-    "Tab, Ciliron-10",
-    "Tab, Cilostaz 50",
-    "Tab, Cilron 10",
-    "Cap, Cintodac",
-    "Tab, Cirrosam 400",
-    "Tab, Citicoline / Citicam-Plus",
-    "Sol, Citulose Lotion P",
-    "Syp, Civraft",
-    "Tab, Clarbest 250",
-    "Tab, Claribest-250",
-    "Tab, Clonotril 0.25",
-    "Tab, Clonotril 0.5",
-    "Tab, Clopitab",
-    "Tab, Clopitab A150",
-    "Tab, Clopitab A75",
-    "Tab, Clopitab-CV 20",
-    "Syp, Codistar DC",
-    "Syp, Cofar A",
-    "Syp, Cofar B",
-    "Cap, Coloprime 500",
-    "Tab, Combutol 1000",
-    "Tab, Combutol 600",
-    "Syp, Corex DX",
-    "Inj, Cort-S 100 mg",
-    "Syp, Cremaffin",
-    "Syp, Cremaffin Plus",
-    "Tab, CremaLax 10",
-    "Tab, Crevast 10",
-    "Tab, Ctdone-6.25",
-    "Syp, Cyclopam Suspension",
-    "Tab, Daflon 500 mg",
-    "Tab, Dapacam 10",
-    "Tab, Dapacam 5",
-    "Tab, Dapacam-V 10/100 SR",
-    "Tab, Dapajust GM 2",
-    "Tab, Dapawise-V 10/100",
-    "Tab, Davical-CT",
-    "Oint, Debridace",
-    "Tab, Defrut 6",
-    "Oint, Dewax Ear Drops",
-    "Inj, Dexona",
-    "Tab, Digene",
-    "Syp, Disodium Hydrogen Citrate (Citralka)",
-    "Tab, Dolo 650",
-    "Tab, Doxcise-LB",
-    "Syp, Dropizin SF",
-    "Tab, Dulcoflex",
-    "Neb, Duolin 3",
-    "Syp, Duphalac",
-    "Inj, Dypains-AQ",
-    "Tab, Dytor 10",
-    "Tab, Dytor 20",
-    "Tab, Dytor 5",
-    "Tab, Dytor Plus 10",
-    "Tab, Dytor Plus 5",
-    "Cap, Ecosprin AV 75",
-    "Cap, Ecosprin Gold",
-    "Tab, Efcon 150",
-    "Tab, Empa-ORC-LN",
-    "Tab, Empamon-M 12.5/500",
-    "Tab, Emparon 10",
-    "Tab, Emparon 25",
-    "Tab, Emparon-M 12.5/500",
-    "Tab, Encorate Chrono 500",
-    "Syp, Enzypep Plus",
-    "Tab, Eofiz",
-    "Tab, Epraz 40",
-    "Cap, Epraz RD",
-    "Tab, Esorut 40",
-    "Tab, Esperal",
-    "Syp, Febrex Plus",
-    "Tab, Febucam 40",
-    "Tab, FEM Plus",
-    "Syp, Fepanil 500",
-    "Syp, Flexon Suspension",
-    "Tab, Flexura D",
-    "Tab, Fluvir",
-    "Tab, Folvite 5",
-    "Cap, Foracort Rotacaps 200",
-    "Tab, Forbet",
-    "Tab, Forecox",
-    "Oint, Fungimac Dusting Powder",
-    "Tab, Gabapin NT 200",
-    "Syp, Gaviscon Double Action",
-    "Tab, Gemer M1",
-    "Tab, Gemer M2",
-    "Tab, Gemer P2",
-    "Tab, Gemer Sita IR",
-    "Tab, Ginrut",
-    "Tab, Glizest-M",
-    "Tab, Glizest-M 40/500",
-    "Tab, Glucim-M1",
-    "Tab, Glucim-M2",
-    "Tab, Glucim-M3 Forte",
-    "Tab, Glucim-P1",
-    "Tab, Glucim-P2",
-    "Tab, Glucim-V 2/0.2",
-    "Tab, Glycomet 250",
-    "Tab, Glycomet-GP 0.5",
-    "Tab, Glycomet-GP 1",
-    "Tab, Glycomet-GP 2",
-    "Tab, Glycomet-GP Forte",
-    "Tab, Glycomet-M2 Forte",
-    "Tab, Glycomet-M3 Forte",
-    "Tab, Glycomet-V 2/0.2",
-    "Tab, Glynase-MF",
-    "Tab, Grenil",
-    "Tab, Happi 20",
-    "Tab, Happi-D",
-    "Tab, HCQS 200",
-    "Syp, HepaMerz OA",
-    "Syp, Himcocid",
-    "Tab, Histac 150",
-    "Tab, Hyponat-O 15",
-    "Tab, I Fem Plus",
-    "Tab, Iromac-FM",
-    "Tab, Iromac-XT",
-    "Tab, Istamet 50/500",
-    "Tab, Istamet G-IR 50/1000/2",
-    "Tab, Istamet-G-IR 50/1000/1",
-    "Tab, Istamet-G-IR 50/500/1",
-    "Tab, Istamet-G-IR 50/500/2",
-    "Tab, Istavel 100 mg",
-    "Tab, Istavel 50 mg",
-    "Tab, Ivabrad 7.5",
-    "Syp, K-Cit",
-    "Oint, Kenacort 0.1%",
-    "Tab, Ketorol-DT",
-    "Tab, L Montus",
-    "Tab, L-Cin 500",
-    "Sol, Lactulose Solution",
-    "Tab, Lasilactone 50",
-    "Inj, Lasix / Furosemide",
-    "Tab, Lemcee-C 500",
-    "Tab, Levetex 1000",
-    "Tab, Levetex-500",
-    "Tab, Levex 500",
-    "Neb, Levolin 0.63",
-    "Tab, Lingalite 5",
-    "Tab, Linorid 600",
-    "Sol, Liquid Paraffin",
-    "Tab, Livot 5",
-    "Tab, Livot Plus",
-    "Tab, Livot Plus Kid",
-    "Syp, Livot Syrup",
-    "Tab, LN Catch Trio",
-    "Tab, Lomotil / Loperamide",
-    "Syp, Looz",
-    "Tab, Lorsaid P8",
-    "Tab, Lubrijoint OD",
-    "Cap, Lycorut",
-    "Oint, Macral-Plus Soap",
-    "Tab, Macrozide 1500",
-    "Tab, Matzix CB",
-    "Oint, Maxirut Eye Drops",
-    "Tab, Medicort 4",
-    "Tab, Medicort 8",
-    "Tab, Medrol 8",
-    "Tab, Meftal-Spas",
-    "Oint, Megaheal",
-    "Cap, Meganeuron OD+",
-    "Tab, Met XL 25",
-    "Tab, Met XL 50",
-    "Inj, Methyltar",
-    "Tab, Metlor-25",
-    "Tab, Metlor-50",
-    "Tab, Metoron 25",
-    "Tab, Metoron 50",
-    "Tab, Metrogyl 400",
-    "Inj, Monocef 1 g",
-    "Inj, Monocef 500 mg",
-    "Tab, Montek LC",
-    "Tab, Mucofer 600",
-    "Oint, Muprinep 10 g",
-    "Tab, Myotan CT 40/12.5",
-    "Tab, Naprosyn 500",
-    "Tab, Naproxen Sodium / Naprosyn 550 mg",
-    "Oint, Nasivion Nasal Spray",
-    "Neb, Nebule IL",
-    "Tab, Nefrowise",
-    "Tab, Neo-Mercazole 10",
-    "Tab, Nerwex-Plus",
-    "Tab, Nerzox-Plus",
-    "Tab, Neuro PNT",
-    "Tab, Neurobion Forte",
-    "Tab, Nex-Plus",
-    "Tab, Nexito LS",
-    "Tab, Nexpro 40",
-    "Tab, Nexpro Fast 40",
-    "Cap, Nexpro RD 40",
-    "Tab, Nicardia Retard 10",
-    "Tab, Nicardia Retard 20",
-    "Tab, Nicip 100",
-    "Tab, Nifeget 20",
-    "Tab, Nifurant-SR",
-    "Tab, Nitrocam 2.6 mg",
-    "Tab, Normaxin",
-    "Cap, Nurob F 40/10",
-    "Tab, Nurobeta 40/10",
-    "Syp, Ofzac 100",
-    "Tab, Ofzac 400",
-    "Tab, Olmac 20",
-    "Tab, Olmac 20 H",
-    "Tab, Olmac 40",
-    "Tab, Olmac 40 H",
-    "Tab, Olmac-40 AM",
-    "Tab, Ondem MD 4",
-    "Syp, Ondem Oral Solution",
-    "Inj, Ondet",
-    "Tab, Oresheal D",
-    "Tab, Orsita-DM",
-    "Tab, Oxra 10",
-    "Tab, Oxra 5",
-    "Tab, Oxra-S 100",
-    "Tab, Palmostab",
-    "Tab, Pan 40",
-    "Cap, Pancreneed 25000",
-    "Tab, Pantop 40",
-    "Cap, Pantop D",
-    "Inj, Paracetamol 150 mg",
-    "Oint, Permethrin & Cetrimide Lotion",
-    "Tab, Phytorul-100",
-    "Cap, Phytorut 100",
-    "Tab, Piozest 15",
-    "Syp, Poly bion Active",
-    "Inj, Polybrion",
-    "Syp, Potklor",
-    "Cap, Pregacam MNT",
-    "Cap, Pregacam NT",
-    "Tab, Pruvict 1",
-    "Tab, Pruvict 2",
-    "Tab, Pulmoclear",
-    "Syp, Pulmoclear Syrup",
-    "Tab, Py zina 750",
-    "Tab, Qpen 25",
-    "Tab, Qutan 50",
-    "Tab, R-Cin 600",
-    "Tab, Rabirut D",
-    "Cap, Rabirut DSR",
-    "Tab, Razo 20",
-    "Cap, Razo D",
-    "Cap, Razo L",
-    "Oint, Refresh Tears",
-    "Tab, RemMag Plus",
-    "Cap, Revital Men",
-    "Cap, Revital Women",
-    "Syp, Rifajust Suspension",
-    "Tab, Rifaxon 400",
-    "Tab, Rosuron 10",
-    "Tab, Rosuron EZ 10",
-    "Tab, Rosuron F",
-    "Cap, Rosuva Gold 10",
-    "Tab, Rosuvas 40",
-    "Cap, Rozsee Gold",
-    "Tab, SGLTR 100",
-    "Tab, Shelcal 500",
-    "Tab, Shelcal CT",
-    "Tab, Shelcal HD",
-    "Syp, Shelcal Syrup",
-    "Tab, Shelcal XT",
-    "Tab, Sibelium 10 mg",
-    "Tab, Sildiz 50",
-    "Oint, Silverex Ionic",
-    "Tab, Sinareset",
-    "Tab, Sitagliptin 50 (Istavel)",
-    "Tab, Sitashine GM2",
-    "Tab, Sitawise 100",
-    "Tab, Sitawise-D 100/10",
-    "Tab, Sitawise-MG 50/500/2",
-    "Tab, Sitawise-MP 100/500/15 SR",
-    "Tab, Sodamix Forte 1000 mg",
-    "Tab, Sodomac 500",
-    "Oint, Soframycin",
-    "Tab, Sorbitrate 10",
-    "Inj, Stemetil",
-    "Tab, Stugeron 25",
-    "Oint, Sucrafil ANO",
-    "Syp, Sucrafil O Gel",
-    "Tab, Supradyn Daily",
-    "Oint, T-Bact 15 g",
-    "Cap, Tamfil DS",
-    "Tab, Tanfix 200",
-    "Syp, Taxim O",
-    "Syp, Taxim O Forte",
-    "Tab, Telkonol 20",
-    "Tab, Telma 20",
-    "Tab, Telma H",
-    "Tab, Telmicam 40",
-    "Tab, Telmicam CL",
-    "Tab, Telmicam CM",
-    "Tab, Telmicam H",
-    "Tab, Telmikind 20",
-    "Tab, Telmikind 40",
-    "Tab, Telmikind AM",
-    "Tab, Telmikind H",
-    "Tab, Tenlye-LNB 50",
-    "Oint, Tenovate GN",
-    "Tab, TH-5G",
-    "Oint, Thrombophob",
-    "Tab, Thyronorm 100 mcg",
-    "Tab, Thyronorm 125 mcg",
-    "Tab, Thyronorm 137 mcg",
-    "Tab, Thyronorm 150 mcg",
-    "Tab, Thyronorm 50 mcg",
-    "Tab, Thyronorm 75 mcg",
-    "Tab, Tizanidine 2",
-    "Tab, Tizanidine 4",
-    "Tab, Tonact TG",
-    "Syp, Tonic",
-    "Cap, Torq SR 4",
-    "Tab, Trabet-E",
-    "Tab, Trajenta 5 mg",
-    "Cap, Truace RB",
-    "Tab, Trubet 16",
-    "Tab, Trubet 24",
-    "Tab, Truceb 200 SR",
-    "Tab, Trutam-D",
-    "Tab, Trymosin",
-    "Tab, Tryptomer 10",
-    "Tab, Uniwise-500",
-    "Tab, Ursoclan 300",
-    "Tab, Valcivir 500",
-    "Cap, Vapocam",
-    "Tab, Vertin 16",
-    "Tab, Vildaron 50",
-    "Tab, Vildaron-M 50/500",
-    "Sol, Vitamin D3 Oral Solution 60000 IU",
-    "Oint, Volini Gel",
-    "Oint, Volini Maxx Spray",
-    "Cap, Zacobal G",
-    "Cap, Zacobal GS",
-    "Cap, Zacobal OD",
-    "Tab, Zerodol MR",
-    "Tab, Zerodol TH4",
-    "Tab, Zincovit",
-    "Cap, Zincovit (capsule unclear)",
-    "Syp, Zincovit Syrup",
-    "Syp, Zirom",
-    "Syp, Zirom Suspension",
-    "Tab, Zolfresh 10",
-    "Tab, Zolfresh 5",
-    "Tab, Zoryl 1",
-    "Tab, Zoryl-M 1",
-    "Tab, Zoryl-M 2",
-    "Tab, Zytanix 5"
+    "Oint, Abonil Lotion", "Tab, Aceful-P", "Tab, Acerus-P", "Tab, Acerut-SP",
+    "Tab, Aciron 400", "Tab, Aciron 800", "Tab, Aldosmin 500 mg", "Tab, Allegra 180",
+    "Syp, Alvect", "Tab, Alzil 5", "Tab, Amaryl MV 2", "Inj, Amiza-250",
+    "Inj, Amiza-500", "Tab, Amlokind 5", "Tab, Amlokind-AT", "Tab, Amlot 2.5",
+    "Tab, Amlot 5", "Tab, Amlot-AT", "Tab, Amoxirut-CV 625 LB", "Tab, Apixaban Eliquis 2.5 mg",
+    "Syp, Aristozyme Liquid", "Syp, Ascoril D Plus", "Tab, Atim-800", "Tab, Ativan 1",
+    "Tab, Atorcam 10", "Tab, Atorcam 20", "Tab, Atorcam 40", "Inj, Avil",
+    "Tab, Azilstate 40", "Tab, Azulix DM 10/2/500", "Tab, Dolo 650", "Tab, Pan 40",
+    "Cap, Pantop D", "Tab, Azithral 500", "Tab, Montek LC", "Tab, Telma 40",
 ]
 
 # -----------------------------------------------------------------------------
@@ -495,29 +93,29 @@ st.markdown("""
     }
     header[data-testid="stHeader"] {
         background: transparent !important;
-        height: 0.7rem !important;
-        min-height: 0.7rem !important;
+        height: 0.65rem !important;
+        min-height: 0.65rem !important;
     }
     .stApp {
-        background: linear-gradient(180deg, #e6f2f1 0%, #eef2f7 340px) !important;
+        background: linear-gradient(180deg, #e6f2f1 0%, #eef2f7 360px) !important;
     }
     .block-container {
-        padding-top: 0.65rem !important;
+        padding-top: 0.6rem !important;
         padding-bottom: 1.2rem !important;
         max-width: 1320px !important;
     }
     .top-banner {
-        background: linear-gradient(120deg, #0f766e 0%, #155e75 55%, #1e3a8a 100%);
+        background: linear-gradient(120deg, #0f766e 0%, #155e75 55%, #1e3a8a 100%) !important;
         border-bottom: 4px solid #f59e0b;
-        padding: 0.65rem 1.1rem;
+        padding: 0.7rem 1.15rem;
         border-radius: 14px;
         color: #ffffff;
-        margin-bottom: 0.55rem;
+        margin-bottom: 0.65rem;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        box-shadow: 0 4px 12px rgba(15, 118, 110, 0.22);
+        box-shadow: 0 4px 14px rgba(15, 118, 110, 0.22);
     }
     .banner-title {
         margin: 0;
@@ -534,7 +132,7 @@ st.markdown("""
     }
     .station-pill {
         background: rgba(255, 255, 255, 0.16);
-        border: 1px solid rgba(255, 255, 255, 0.35);
+        border: 1px solid rgba(255, 255, 255, 0.38);
         padding: 5px 12px;
         border-radius: 20px;
         font-weight: 800;
@@ -545,68 +143,43 @@ st.markdown("""
     [data-testid="stMetric"] {
         background: #ffffff;
         border: 1px solid #cbd5e1;
-        border-left: 5px solid #0f766e;
+        border-left: 5px solid #2b6cb0;
         border-radius: 12px;
-        padding: 7px 14px;
+        padding: 8px 14px;
     }
     .stButton button {
         border-radius: 10px;
         font-weight: 700;
     }
     .vitals-strip {
-        background: #f0fdfa;
-        border: 1px solid #99f6e4;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
         border-left: 4px solid #0f766e;
-        border-radius: 10px;
-        padding: 6px 10px;
-        margin-bottom: 6px;
+        border-radius: 12px;
+        padding: 10px 12px;
+        margin-bottom: 8px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
     }
     .preview-card {
         background: #ffffff;
-        border: 1.5px solid #0f766e;
-        border-radius: 12px;
-        padding: 8px;
-        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+        border: 1px solid #cbd5e1;
+        border-radius: 14px;
+        padding: 10px;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+        position: sticky;
+        top: 0.75rem;
     }
     .preview-hdr {
-        background: #0f766e;
+        background: linear-gradient(90deg, #0f766e, #155e75);
         color: #ffffff;
+        font-size: 0.82rem;
         font-weight: 800;
-        font-size: 0.85rem;
-        padding: 5px 10px;
-        border-radius: 8px;
-        margin-bottom: 6px;
+        padding: 6px 12px;
+        border-radius: 9px;
+        margin-bottom: 8px;
         display: flex;
         justify-content: space-between;
         align-items: center;
-    }
-    @keyframes lgSpin {
-        to { transform: rotate(360deg); }
-    }
-    #lg_net_spinner {
-        display: none;
-        align-items: center;
-        gap: 6px;
-        background: rgba(255, 255, 255, 0.16);
-        border: 1px solid rgba(255, 255, 255, 0.35);
-        padding: 4px 10px;
-        border-radius: 16px;
-        font-size: 0.75rem;
-        font-weight: 800;
-        color: #fef08a;
-        white-space: nowrap;
-    }
-    body:has([data-testid="stStatusWidget"]) #lg_net_spinner {
-        display: inline-flex;
-    }
-    [data-testid="stStatusWidget"] {
-        opacity: 0 !important;
-        pointer-events: none !important;
-    }
-    @media print {
-        .no-print, .top-banner, button, .stButton {
-            display: none !important;
-        }
     }
 </style>
 """, unsafe_allow_html=True)
@@ -625,9 +198,9 @@ def get_logo_base64():
 logo_src = get_logo_base64()
 logo_html = (
     f'<img src="{logo_src}" alt="Logo" '
-    f'style="width:54px;height:54px;border-radius:50%;object-fit:contain;background:#ffffff;padding:3px;box-shadow:0 2px 8px rgba(0,0,0,0.22);flex-shrink:0;" />'
+    f'style="width:58px;height:58px;border-radius:50%;object-fit:contain;background:#ffffff;padding:3px;box-shadow:0 2px 8px rgba(0,0,0,0.22);flex-shrink:0;" />'
     if logo_src
-    else '<div style="width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,0.18);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:bold;flex-shrink:0;">🏥</div>'
+    else '<div style="width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,0.18);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:bold;flex-shrink:0;">🏥</div>'
 )
 
 # -----------------------------------------------------------------------------
@@ -673,7 +246,7 @@ def _get_hub():
 def _bg_fetch_hub(url: str, epoch: int):
     hub = _get_hub()
     try:
-        resp = _get_http_session().post(url, json={"action": "get_all_data"}, timeout=10, allow_redirects=True)
+        resp = _get_http_session().post(url, json={"action": "get_all_data"}, timeout=8, allow_redirects=True)
         parsed = _parse_api_response(resp)
         if parsed.get("status") == "success":
             hub["data"] = parsed
@@ -693,49 +266,52 @@ def trigger_bg_refresh(epoch: int):
     hub["in_flight"] = True
     threading.Thread(target=_bg_fetch_hub, args=(APPS_SCRIPT_URL, epoch), daemon=True).start()
 
-def fetch_all_data_fast(epoch: int, max_age: int = 12) -> dict:
+def fetch_all_data_fast(epoch: int) -> dict:
     if not APPS_SCRIPT_URL:
         return {"status": "success", "prescriptions": [], "catalog_items": DEFAULT_MEDICINES}
     hub = _get_hub()
     now_ts = datetime.now().timestamp()
     if hub["data"] is not None:
-        if hub["epoch"] != epoch or (now_ts - hub["ts"]) > max_age:
+        if hub["epoch"] != epoch or (now_ts - hub["ts"]) > 90:
             trigger_bg_refresh(epoch)
         return hub["data"]
     trigger_bg_refresh(epoch)
     return {"status": "pending", "prescriptions": [], "catalog_items": DEFAULT_MEDICINES}
-
-def patch_hub_rx(rx_item: dict, delete_id: str = ""):
-    hub = _get_hub()
-    if not isinstance(hub.get("data"), dict):
-        hub["data"] = {"status": "success", "prescriptions": [], "catalog_items": get_medicine_list()}
-    plist = list(hub["data"].get("prescriptions") or [])
-    target_id = delete_id or str(rx_item.get("entry_id", ""))
-    plist = [r for r in plist if str(r.get("entry_id", "")) != target_id]
-    if not delete_id and rx_item:
-        plist.append(rx_item)
-    hub["data"]["prescriptions"] = plist
 
 def post_backend_async(payload: dict):
     if not APPS_SCRIPT_URL:
         return
     def _worker():
         try:
-            resp = _get_http_session().post(APPS_SCRIPT_URL, json=payload, timeout=14, allow_redirects=True)
+            resp = _get_http_session().post(APPS_SCRIPT_URL, json=payload, timeout=12, allow_redirects=True)
             parsed = _parse_api_response(resp)
-            if parsed.get("status") == "success":
+            if parsed.get("status") == "success" and isinstance(parsed.get("catalog_items"), list) and len(parsed["catalog_items"]) > 0:
                 hub = _get_hub()
                 if isinstance(hub.get("data"), dict):
-                    if isinstance(parsed.get("catalog_items"), list) and len(parsed["catalog_items"]) >= 20:
-                        hub["data"]["catalog_items"] = parsed["catalog_items"]
-                    if isinstance(parsed.get("rx"), dict):
-                        patch_hub_rx(parsed["rx"])
+                    hub["data"]["catalog_items"] = parsed["catalog_items"]
         except Exception:
             pass
     threading.Thread(target=_worker, daemon=True).start()
 
+def patch_hub_rx(rx_row: dict, delete_id: str = None):
+    hub = _get_hub()
+    data = hub.get("data")
+    if not isinstance(data, dict):
+        return
+    rows = list(data.get("prescriptions") or [])
+    if delete_id:
+        rows = [r for r in rows if str(r.get("entry_id", "")) != str(delete_id)]
+    elif rx_row:
+        rid = str(rx_row.get("entry_id", ""))
+        idx = next((i for i, r in enumerate(rows) if str(r.get("entry_id", "")) == rid), None)
+        if idx is None:
+            rows.append(rx_row)
+        else:
+            rows[idx] = rx_row
+    data["prescriptions"] = rows
+
 # -----------------------------------------------------------------------------
-# 4. MEDICINE CATALOG (411 MEDICINES)
+# 4. MEDICINE CATALOG
 # -----------------------------------------------------------------------------
 def _sort_meds(med_iterable) -> list:
     unique_map = {}
@@ -746,7 +322,7 @@ def _sort_meds(med_iterable) -> list:
     return sorted(unique_map.values(), key=lambda x: x.split(", ", 1)[-1].casefold())
 
 def get_medicine_list() -> list:
-    if isinstance(st.session_state.get("catalog_items"), list) and len(st.session_state["catalog_items"]) >= 20:
+    if isinstance(st.session_state.get("catalog_items"), list) and len(st.session_state["catalog_items"]) > 0:
         return _sort_meds(st.session_state["catalog_items"])
     hub_items = (_get_hub().get("data") or {}).get("catalog_items")
     if isinstance(hub_items, list) and len(hub_items) >= 20:
@@ -804,7 +380,7 @@ def render_medicine_manager():
         st.rerun()
 
 # -----------------------------------------------------------------------------
-# 5. PRESCRIPTION HELPERS & LIVE AUTO-PREVIEW
+# 5. PRESCRIPTION HELPERS & LIVE RIGHT-SIDE PREVIEW
 # -----------------------------------------------------------------------------
 def _parse_medicines_list(raw_meds) -> list:
     if isinstance(raw_meds, list):
@@ -825,9 +401,7 @@ def _format_rx_summary_text(raw_meds) -> str:
         ds = str(m.get("dosage", "") or "").strip()
         dy = str(m.get("days", "") or "").strip()
         if nm:
-            item = nm
-            if ds:
-                item += f" ({ds}" + (f", {dy}" if dy else "") + ")"
+            item = nm + (f" ({ds}" + (f", {dy}" if dy else "") + ")" if ds else "")
             parts.append(item)
     return ", ".join(parts) if parts else "—"
 
@@ -848,8 +422,7 @@ def _extract_rx_time(rx: dict) -> str:
         if ":" in raw:
             parts = raw.split(":")
             try:
-                hh = int(parts[0])
-                mm = int(parts[1][:2])
+                hh, mm = int(parts[0]), int(parts[1][:2])
                 if 0 <= hh <= 23 and 0 <= mm <= 59:
                     return datetime(2000, 1, 1, hh, mm).strftime("%I:%M %p")
             except Exception:
@@ -892,10 +465,10 @@ def _build_letterhead_html(rx: dict, auto_print: bool = False, show_print_btn: b
         timing_cell = f"{m_food} ({m_days})" if (m_days and common_days_hdr and m_days != common_days_hdr and dose_text.upper() != "STAT" and m_food) else m_food
         med_rows_html += f"""
         <tr>
-            <td style="padding:5px 3px;">{idx}.</td>
-            <td style="padding:5px 3px; font-weight:700;">{m_name}</td>
-            <td style="padding:5px 3px;">{html.escape(dose_text)}</td>
-            <td style="padding:5px 3px;">{html.escape(timing_cell)}</td>
+            <td style="padding:5px 4px;">{idx}.</td>
+            <td style="padding:5px 4px; font-weight:700;">{m_name}</td>
+            <td style="padding:5px 4px;">{html.escape(dose_text)}</td>
+            <td style="padding:5px 4px;">{html.escape(timing_cell)}</td>
         </tr>
         """
 
@@ -925,7 +498,7 @@ def _build_letterhead_html(rx: dict, auto_print: bool = False, show_print_btn: b
     )
 
     slip_html = f"""
-    <!DOCTYPE html><html><head><meta charset="utf-8"><title>&nbsp;</title><style>
+    <!DOCTYPE html><html><head><meta charset="utf-8"><style>
         body {{ font-family: Arial, sans-serif; margin: 0; padding: 6px; color: #000; background: #ffffff; }}
         .sheet-wrap {{ max-width: 820px; margin: auto; color: #000; padding: 6px 8px; }}
         .meta {{ display:flex; justify-content:space-between; font-size:12.5px; padding:6px 9px; border:1.5px solid #000; border-radius:6px; margin-bottom:6px; flex-wrap:wrap; gap:6px; }}
@@ -977,7 +550,7 @@ def render_letterhead_prescription_print(rx: dict, auto_print: bool = False):
 def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, sign_name: str, initial_rx: dict = None):
     init_json = json.dumps(initial_rx or {"days": 5, "lines": [], "auto_print": False}).replace("</", "<\\/")
     live_html = f"""
-    <!DOCTYPE html><html><head><meta charset="utf-8"><title>&nbsp;</title><style>
+    <!DOCTYPE html><html><head><meta charset="utf-8"><style>
         body {{ font-family: Arial, sans-serif; margin: 0; padding: 6px; color: #000; background: #ffffff; }}
         .sheet-wrap {{ max-width: 820px; margin: auto; color: #000; padding: 6px 8px; }}
         .meta {{ display:flex; justify-content:space-between; font-size:12.5px; padding:6px 9px; border:1.5px solid #000; border-radius:6px; margin-bottom:6px; flex-wrap:wrap; gap:6px; }}
@@ -992,11 +565,13 @@ def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, si
         table {{ width:100%; border-collapse:collapse; font-size:12.5px; }}
         thead tr {{ border-bottom:1.5px solid #000; }}
         th {{ text-align:left; padding:4px 3px; font-size:11.5px; font-weight:800; }}
+        .print-btn {{ background:#0f766e; color:#fff; border:none; padding:6px 12px; font-size:12px; font-weight:700; border-radius:8px; cursor:pointer; }}
         .sign-area {{ margin-top:34px; display:flex; justify-content:flex-end; }}
         .sign-box {{ border-top:1.2px solid #000; padding-top:4px; min-width:195px; text-align:center; font-size:13px; font-weight:800; }}
         @page {{ size: A4; margin: 65mm 10mm 30mm 10mm; }}
-        @media print {{ .no-print {{ display:none !important; }} body {{ padding:0; }} }}
+        @media print {{ .no-print {{ display:none !important; }} }}
     </style></head><body>
+
         <div class="sheet-wrap">
             <div class="meta">
                 <div><strong>Patient:</strong> <span id="lp_name">—</span> &nbsp;|&nbsp; <strong>Age/Sex:</strong> <span id="lp_age">—</span> / <span id="lp_sex">Male</span></div>
@@ -1108,11 +683,10 @@ def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, si
         }}
         window.addEventListener("message", function(ev) {{
             const d = ev && ev.data;
-            if (!d) return;
-            if (d.type === "LG_RX_LIVE" && d.payload) {{
+            if (d && d.type === "LG_RX_LIVE" && d.payload) {{
                 latestRxPayload = Object.assign({{}}, latestRxPayload, d.payload);
                 updateLivePreview();
-            }} else if (d.type === "LG_TRIGGER_PRINT") {{
+            }} else if (d && d.type === "LG_TRIGGER_PRINT") {{
                 updateLivePreview();
                 setTimeout(function() {{ window.print(); }}, 120);
             }}
@@ -1125,7 +699,7 @@ def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, si
         </script>
     </body></html>
     """
-    components.html(live_html, height=580, scrolling=True)
+    components.html(live_html, height=620, scrolling=True)
 
 # -----------------------------------------------------------------------------
 # 6. STATION ROUTING
@@ -1135,6 +709,24 @@ station_raw = str(qp.get("station", qp.get("desk", ""))).strip().lower()
 is_doctor_desk = station_raw not in ("pharmacy", "pharm", "counter")
 
 st.markdown(f"""
+<style>
+@keyframes lgSpin {{ to {{ transform: rotate(360deg); }} }}
+#lg_net_spinner {{
+    display: none;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255,255,255,0.14);
+    border: 1px solid rgba(255,255,255,0.3);
+    padding: 4px 10px;
+    border-radius: 16px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: #fde68a;
+    white-space: nowrap;
+}}
+body:has([data-testid="stStatusWidget"]) #lg_net_spinner {{ display: inline-flex; }}
+[data-testid="stStatusWidget"] {{ opacity: 0 !important; pointer-events: none !important; }}
+</style>
 <div class="top-banner">
     {logo_html}
     <div style="flex:1;min-width:0;">
@@ -1142,7 +734,7 @@ st.markdown(f"""
         <div class="banner-subtitle">{html.escape(CLINIC_ADDRESS)}</div>
     </div>
     <div id="lg_net_spinner">
-        <span style="display:inline-block;width:12px;height:12px;border:2px solid #fef08a;border-top-color:transparent;border-radius:50%;animation:lgSpin 0.8s linear infinite;"></span>
+        <span style="display:inline-block;width:12px;height:12px;border:2px solid #fde68a;border-top-color:transparent;border-radius:50%;animation:lgSpin 0.8s linear infinite;"></span>
         <span>SYNC</span>
     </div>
     <div class="station-pill">{"DOCTOR DESK" if is_doctor_desk else "PHARMACY DESK"}</div>
@@ -1150,18 +742,19 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 epoch = int(st.session_state.get("_remote_epoch", 0))
-remote_data = fetch_all_data_fast(epoch, max_age=15 if is_doctor_desk else 5)
+remote_data = fetch_all_data_fast(epoch)
 if "catalog_items" not in st.session_state or len(st.session_state["catalog_items"]) < 20:
     st.session_state["catalog_items"] = _sort_meds(DEFAULT_MEDICINES)
 
-if remote_data.get("status") == "success":
-    st.session_state["clinic_rx_list"] = list(remote_data.get("prescriptions", []) or [])
-    remote_items = remote_data.get("catalog_items")
-    if isinstance(remote_items, list) and len(remote_items) >= 20:
-        st.session_state["catalog_items"] = _sort_meds(remote_items)
-    st.session_state["_rx_epoch"] = epoch
-elif "clinic_rx_list" not in st.session_state:
-    st.session_state["clinic_rx_list"] = []
+if "clinic_rx_list" not in st.session_state or st.session_state.get("_rx_epoch") != epoch:
+    if remote_data.get("status") == "success":
+        st.session_state["clinic_rx_list"] = list(remote_data.get("prescriptions", []) or [])
+        remote_items = remote_data.get("catalog_items")
+        if isinstance(remote_items, list) and len(remote_items) >= 20:
+            st.session_state["catalog_items"] = _sort_meds(remote_items)
+        st.session_state["_rx_epoch"] = epoch
+    elif "clinic_rx_list" not in st.session_state:
+        st.session_state["clinic_rx_list"] = []
 
 rx_list = st.session_state["clinic_rx_list"]
 today_s = today_ist().strftime("%Y-%m-%d")
@@ -1258,7 +851,7 @@ if is_doctor_desk:
                 .med-inp{{flex:1;min-width:120px;background:transparent;border:none;border-bottom:1px dashed #94a3b8;font-size:13px;font-weight:700;padding:2px 4px;outline:none;color:#0f172a;}}
                 .badge{{background:#f1f5f9;border:1px solid #94a3b8;font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px;}}
                 .days-inp{{width:46px;background:#f1f5f9;border:1px solid #94a3b8;font-size:11px;font-weight:700;padding:2px 3px;border-radius:5px;text-align:center;}}
-                .add-btn{{background:#f0fdfa;border:1.5px dashed #0f766e;color:#0f766e;font-size:12px;font-weight:800;padding:4px 12px;border-radius:7px;cursor:pointer;}}
+                .add-btn{{margin-top:4px;background:#f0fdfa;border:1px dashed #0f766e;color:#0f766e;font-size:12px;font-weight:800;padding:4px 10px;border-radius:7px;cursor:pointer;}}
                 .drop-item:hover{{background:#ccfbf1;color:#0f766e;}}
             </style></head><body>
                 <div class="rx-top-bar">
@@ -1282,11 +875,8 @@ if is_doctor_desk:
                         <div id="timingRadios" style="display:inline-flex;flex-wrap:wrap;gap:3px;"></div>
                     </div>
                 </div>
-                <div id="linesWrap" style="max-height:155px;overflow-y:auto;padding-right:2px;"></div>
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-top:5px;">
-                    <button type="button" class="add-btn" onclick="addLine()">+ Add Line</button>
-                    <span style="font-size:11px;color:#0f766e;font-weight:700;">Tab: Next Line</span>
-                </div>
+                <div id="linesWrap" style="max-height:210px;overflow-y:auto;padding:2px 4px 2px 0;"></div>
+                <button type="button" class="add-btn" onclick="addLine()">+ Add Line</button>
                 <script>
                 const DOSAGE_OPTS = ["1-1-1","1-0-1","1-0-0","0-0-1","0-1-0","STAT"];
                 const TIMING_OPTS = ["After Food","Before Food","IM","IV","IM / IV","SOS"];
@@ -1320,13 +910,7 @@ if is_doctor_desk:
                 }}
                 function syncParent(){{
                     const payload = Object.assign({{}}, state, readFields());
-                    try{{
-                        window.parent.postMessage({{type:"LG_RX_LIVE", payload:payload}}, "*");
-                        const frames = window.parent.frames || [];
-                        for (let i = 0; i < frames.length; i++) {{
-                            try {{ frames[i].postMessage({{type:"LG_RX_LIVE", payload:payload}}, "*"); }} catch(e2) {{}}
-                        }}
-                    }}catch(e){{}}
+                    try{{ window.parent.postMessage({{type:"LG_RX_LIVE", payload:payload}}, "*"); }}catch(e){{}}
                     try{{
                         const inp = window.parent.document.querySelector('input[aria-label="RX_DATA_SYNC"]');
                         if(inp){{
@@ -1374,12 +958,15 @@ if is_doctor_desk:
                 }}
                 function renderLines(){{
                     const wrap = document.getElementById("linesWrap"); wrap.innerHTML = "";
+                    if (!state.lines.length) state.lines.push({{name:"",dosage:"",food:"",ml:"",custom_days:""}});
                     state.lines.forEach((line, idx) => {{
                         const row = document.createElement("div");
                         row.className = "rx-line-row" + (idx===activeIdx?" active-line":"");
+                        row.style.cssText = "padding:7px 8px;margin-bottom:6px;gap:8px;";
                         row.onclick = () => {{ if(activeIdx !== idx) setActiveRow(idx); }};
-                        const num = document.createElement("span"); num.textContent = (idx+1)+"."; num.style.cssText="font-weight:800;color:#0f766e;width:18px;";
+                        const num = document.createElement("span"); num.textContent = (idx+1)+"."; num.style.cssText="font-weight:800;color:#1e3a4c;width:22px;";
                         const inp = document.createElement("input"); inp.className="med-inp"; inp.placeholder="Medicine / Inj Name..."; inp.value=line.name||"";
+                        inp.style.cssText = "padding:4px 6px;font-size:13px;";
                         inp.onfocus = () => {{ if(activeIdx !== idx) setActiveRow(idx); }};
                         inp.oninput = (e) => {{ state.lines[idx].name = e.target.value; syncParent(); }};
                         inp.onkeydown = (e) => {{
@@ -1388,30 +975,46 @@ if is_doctor_desk:
                                 let nextIdx = idx + 1;
                                 if (nextIdx >= state.lines.length) {{
                                     state.lines.push({{name:"",dosage:"",food:"",ml:"",custom_days:""}});
-                                    activeIdx = nextIdx;
-                                    renderAll();
-                                    syncParent();
-                                    setTimeout(() => {{
-                                        const allInps = document.querySelectorAll(".med-inp");
-                                        if (allInps[nextIdx]) {{ allInps[nextIdx].focus(); allInps[nextIdx].scrollIntoView({{block:"nearest"}}); }}
-                                    }}, 30);
-                                }} else {{
-                                    setActiveRow(nextIdx);
+                                }}
+                                activeIdx = nextIdx;
+                                renderAll();
+                                syncParent();
+                                setTimeout(() => {{
                                     const allInps = document.querySelectorAll(".med-inp");
                                     if (allInps[nextIdx]) {{ allInps[nextIdx].focus(); allInps[nextIdx].scrollIntoView({{block:"nearest"}}); }}
-                                }}
+                                }}, 25);
                             }}
                         }};
-                        const dBadge = document.createElement("span"); dBadge.className="badge"; dBadge.textContent=[line.ml,line.dosage].filter(Boolean).join("·")||"Dose";
-                        const tBadge = document.createElement("span"); tBadge.className="badge"; tBadge.textContent=line.food||"Time";
-                        const cDays = document.createElement("input"); cDays.className="days-inp"; cDays.placeholder=(state.days||5)+"d"; cDays.value=line.custom_days||""; cDays.tabIndex = -1;
+                        const dBadge = document.createElement("span"); dBadge.className="badge"; dBadge.style.cssText="padding:3px 8px;"; dBadge.textContent=[line.ml,line.dosage].filter(Boolean).join("·")||"Dose";
+                        const tBadge = document.createElement("span"); tBadge.className="badge"; tBadge.style.cssText="padding:3px 8px;"; tBadge.textContent=line.food||"Time";
+                        const cDays = document.createElement("input"); cDays.className="days-inp"; cDays.style.cssText="width:52px;padding:3px 4px;"; cDays.placeholder=(state.days||5)+"d"; cDays.value=line.custom_days||""; cDays.tabIndex=-1;
                         cDays.oninput = (e) => {{ state.lines[idx].custom_days = e.target.value; syncParent(); }};
-                        row.append(num, inp, dBadge, tBadge, cDays);
+                        const delBtn = document.createElement("button");
+                        delBtn.type = "button";
+                        delBtn.textContent = "✕";
+                        delBtn.title = "Remove line";
+                        delBtn.style.cssText = "border:none;background:#fee2e2;color:#991b1b;font-weight:800;border-radius:6px;padding:2px 7px;cursor:pointer;";
+                        delBtn.onclick = (ev) => {{
+                            ev.stopPropagation();
+                            state.lines.splice(idx, 1);
+                            if (!state.lines.length) state.lines.push({{name:"",dosage:"",food:"",ml:"",custom_days:""}});
+                            activeIdx = Math.min(activeIdx, state.lines.length - 1);
+                            renderAll();
+                            syncParent();
+                        }};
+                        row.append(num, inp, dBadge, tBadge, cDays, delBtn);
                         wrap.appendChild(row);
                     }});
                 }}
                 function renderAll(){{ renderRadios(); renderLines(); }}
-                function addLine(){{ state.lines.push({{name:"",dosage:"",food:"",ml:"",custom_days:""}}); activeIdx=state.lines.length-1; renderAll(); syncParent(); }}
+                function addLine(){{
+                    state.lines.push({{name:"",dosage:"",food:"",ml:"",custom_days:""}});
+                    activeIdx = state.lines.length - 1;
+                    renderAll();
+                    syncParent();
+                    const wrap = document.getElementById("linesWrap");
+                    if (wrap) wrap.scrollTop = wrap.scrollHeight;
+                }}
                 document.getElementById("commonDays").oninput = (e) => {{ const v = parseInt(e.target.value,10); state.days = (!isNaN(v)&&v>0)?v:5; syncParent(); }};
                 const sInp = document.getElementById("medSearch"), drop = document.getElementById("medDrop");
                 function showMatches(qStr){{
@@ -1441,10 +1044,10 @@ if is_doctor_desk:
                 renderAll();
                 </script>
             </body></html>
-            """, height=295, scrolling=False)
+            """, height=355, scrolling=False)
 
             advice_notes = st.text_area("Advice", height=54, placeholder="• CBC, RBS • Review after 5 days", key=f"d_adv_{rx_key}")
-            fwd_sub = st.form_submit_button("💊 Forward to Pharmacy", type="primary", use_container_width=True)
+
 
     def _build_clean_meds(raw_json):
         try:
@@ -1466,6 +1069,43 @@ if is_doctor_desk:
             days_str = (f"{int(cd)} Day" if int(cd) == 1 else f"{int(cd)} Days") if cd else ("1 Day" if dos.upper() == "STAT" else c_days_str)
             out.append({"name": nm, "dosage": dos, "days": days_str, "food": str(row.get("food", "") or "").strip()})
         return out, c_days_str
+
+    if print_sub or fwd_sub:
+        clean_meds, c_days_str = _build_clean_meds(rx_json_raw)
+        is_fwd = bool(fwd_sub)
+        new_rx = {
+            "entry_id": f"RX-{today_s.replace('-', '')}-{next_tok}",
+            "token_no": next_tok,
+            "date": today_s,
+            "patient_name": pt_name.strip() or f"Patient #{next_tok}",
+            "age": pt_age.strip(),
+            "gender": pt_gender,
+            "doctor_name": doc_name.strip() or DOCTOR_NAME,
+            "bp": pt_bp.strip(),
+            "temp": pt_temp.strip(),
+            "pulse_spo2": pt_pulse.strip(),
+            "rbs": pt_rbs.strip(),
+            "diagnosis": pt_diag.strip(),
+            "complaints": pt_comp.strip(),
+            "common_days": c_days_str,
+            "medicines_json": clean_meds,
+            "advice_notes": advice_notes.strip(),
+            "status": "FORWARDED_TO_PHARMACY" if is_fwd else "PRINTED",
+            "created_at": now_ist_str(),
+            "updated_at": now_ist_str(),
+        }
+        st.session_state["clinic_rx_list"] = rx_list + [new_rx]
+        patch_hub_rx(new_rx)
+        st.session_state["_doc_fver"] = fver + 1
+        if is_fwd:
+            st.session_state.pop("doc_print_preview", None)
+            st.session_state["_doc_msg"] = f"✅ Token #{next_tok} ({new_rx['patient_name']}) forwarded to Pharmacy Desk!"
+        else:
+            st.session_state.pop("doc_print_preview", None)
+            st.session_state["_auto_trigger_print"] = True
+            st.session_state["_doc_msg"] = f"🖨️ Token #{next_tok} ({new_rx['patient_name']}) saved & print triggered!"
+        post_backend_async({"action": "doctor_forward_pharmacy" if is_fwd else "save_prescription", **new_rx})
+        st.rerun()
 
     with col_preview:
         st.markdown('<div class="preview-card"><div class="preview-hdr"><span>📄 Live Letterhead Preview</span><span>A4</span></div>', unsafe_allow_html=True)
@@ -1492,116 +1132,107 @@ if is_doctor_desk:
             sign_name=DOCTOR_SIGN_NAME,
             initial_rx=live_seed,
         )
-        p_col1, p_col2 = st.columns(2)
-        print_live_sub = p_col1.button("🖨️ Print Live Preview", type="primary", use_container_width=True, key=f"btn_print_live_{rx_key}")
-        fwd_live_sub = p_col2.button("💊 Forward to Pharmacy", use_container_width=True, key=f"btn_fwd_live_{rx_key}")
         st.markdown('</div>', unsafe_allow_html=True)
 
-    if print_live_sub or fwd_sub or fwd_live_sub:
-        clean_meds, c_days_str = _build_clean_meds(rx_json_raw)
-        is_fwd = bool(fwd_sub or fwd_live_sub)
-        new_rx = {
-            "entry_id": f"RX-{today_s.replace('-', '')}-{next_tok}",
-            "token_no": next_tok,
-            "date": today_s,
-            "patient_name": pt_name.strip() or f"Patient #{next_tok}",
-            "age": pt_age.strip(),
-            "gender": pt_gender,
-            "doctor_name": doc_name.strip() or DOCTOR_NAME,
-            "bp": pt_bp.strip(),
-            "temp": pt_temp.strip(),
-            "pulse_spo2": pt_pulse.strip(),
-            "rbs": pt_rbs.strip(),
-            "diagnosis": pt_diag.strip(),
-            "complaints": pt_comp.strip(),
-            "common_days": c_days_str,
-            "medicines_json": clean_meds,
-            "advice_notes": advice_notes.strip(),
-            "status": "FORWARDED_TO_PHARMACY" if is_fwd else "PRINTED",
-            "created_at": now_ist_str(),
-            "updated_at": now_ist_str(),
-        }
-        st.session_state["clinic_rx_list"] = rx_list + [new_rx]
-        patch_hub_rx(new_rx)
-        st.session_state["_doc_fver"] = fver + 1
-        if is_fwd:
-            st.session_state["_doc_msg"] = f"✅ Token #{next_tok} ({new_rx['patient_name']}) forwarded to Pharmacy Desk!"
-        else:
-            st.session_state["_auto_trigger_print"] = True
-            st.session_state["_doc_msg"] = f"🖨️ Token #{next_tok} ({new_rx['patient_name']}) saved & print triggered!"
-        post_backend_async({"action": "doctor_forward_pharmacy" if is_fwd else "save_prescription", **new_rx})
-        st.rerun()
-
-    # Today's Prescription History (Default CLOSED, Today Only, Edit ONLY for Latest Prescription)
-    today_rx = [r for r in st.session_state["clinic_rx_list"] if normalize_iso_date(r.get("date", "")) == today_s]
+    # Today's History (closed by default) + Monthly History button (1-month saving)
+    cutoff_30 = (today_ist() - timedelta(days=30)).strftime("%Y-%m-%d")
+    month_rx = [r for r in st.session_state["clinic_rx_list"] if normalize_iso_date(r.get("date", "")) >= cutoff_30]
+    today_rx = [r for r in month_rx if normalize_iso_date(r.get("date", "")) == today_s]
     today_rx.sort(key=lambda r: int(float(r.get("token_no", 0) or 0)))
     latest_rx = today_rx[-1] if today_rx else None
 
-    with st.expander(f"📋 Today's Prescription History ({len(today_rx)})", expanded=False):
-        search_pt = st.text_input("Search patient in today's history", placeholder="Type patient name...", key="doc_hist_search").strip().lower()
-        filtered_rx = list(reversed([r for r in today_rx if not search_pt or search_pt in str(r.get("patient_name", "")).lower()]))
+    h_col1, h_col2 = st.columns([3, 1.2])
+    with h_col1:
+        with st.expander(f"📋 Today's Prescription History ({len(today_rx)})", expanded=False):
+            search_pt = st.text_input("Search patient in today's history", placeholder="Type patient name...", key="doc_hist_search").strip().lower()
+            filtered_rx = list(reversed([r for r in today_rx if not search_pt or search_pt in str(r.get("patient_name", "")).lower()]))
+            if filtered_rx:
+                hdr_cols = st.columns([0.85, 1.0, 0.75, 1.8, 1.0, 1.4, 2.5, 1.15])
+                for hc, htxt in zip(hdr_cols, ["Action", "Date", "Token", "Patient", "Age/Sex", "Diagnosis", "Medicines", "Status"]):
+                    hc.markdown(f"**{htxt}**")
+                for idx, r in enumerate(filtered_rx):
+                    rid = str(r.get("entry_id", f"row_{idx}"))
+                    is_latest = bool(latest_rx and str(latest_rx.get("entry_id", "")) == rid)
+                    row_cols = st.columns([0.85, 1.0, 0.75, 1.8, 1.0, 1.4, 2.5, 1.15])
+                    if is_latest:
+                        if row_cols[0].button("✏️ Edit", key=f"edit_latest_{rid}", use_container_width=True):
+                            st.session_state["_editing_latest_rx"] = not st.session_state.get("_editing_latest_rx", False)
+                            st.rerun()
+                    else:
+                        row_cols[0].write("—")
+                    row_cols[1].write(format_ddmmyyyy(r.get("date", "")))
+                    row_cols[2].write(f"#{r.get('token_no', '')}")
+                    row_cols[3].write(str(r.get("patient_name", "")))
+                    row_cols[4].write(f"{r.get('age', '')}/{r.get('gender', '')}")
+                    row_cols[5].write(str(r.get("diagnosis", "") or "—"))
+                    row_cols[6].write(_format_rx_summary_text(r.get("medicines_json", [])))
+                    row_cols[7].write(str(r.get("status", "")))
+    with h_col2:
+        if st.button(f"📅 Monthly History ({len(month_rx)})", key="btn_monthly_hist", use_container_width=True):
+            st.session_state["_show_monthly_hist"] = not st.session_state.get("_show_monthly_hist", False)
+            st.rerun()
 
-        if filtered_rx:
-            hdr_cols = st.columns([0.85, 1.0, 0.75, 1.8, 1.0, 1.4, 2.5, 1.15])
-            for hc, htxt in zip(hdr_cols, ["Action", "Date", "Token", "Patient", "Age/Sex", "Diagnosis", "Medicines", "Status"]):
-                hc.markdown(f"**{htxt}**")
+    if st.session_state.get("_show_monthly_hist", False):
+        with st.expander(f"📅 1-Month History ({len(month_rx)})", expanded=True):
+            m_search = st.text_input("Search in 1-month history", placeholder="Patient name...", key="doc_month_search").strip().lower()
+            m_rows = list(reversed([r for r in month_rx if not m_search or m_search in str(r.get("patient_name", "")).lower()]))
+            if m_rows:
+                st.dataframe(
+                    [
+                        {
+                            "Date": format_ddmmyyyy(r.get("date", "")),
+                            "Token": f"#{r.get('token_no', '')}",
+                            "Patient": r.get("patient_name", ""),
+                            "Age/Sex": f"{r.get('age', '')}/{r.get('gender', '')}",
+                            "Diagnosis": r.get("diagnosis", "") or "—",
+                            "Medicines": _format_rx_summary_text(r.get("medicines_json", [])),
+                            "Status": r.get("status", ""),
+                        }
+                        for r in m_rows
+                    ],
+                    use_container_width=True,
+                    hide_index=True,
+                )
+            else:
+                st.info("No records in last 1 month.")
 
-            for idx, r in enumerate(filtered_rx):
-                rid = str(r.get("entry_id", f"row_{idx}"))
-                is_latest = bool(latest_rx and str(latest_rx.get("entry_id", "")) == rid)
-                row_cols = st.columns([0.85, 1.0, 0.75, 1.8, 1.0, 1.4, 2.5, 1.15])
-                if is_latest:
-                    if row_cols[0].button("✏️ Edit", key=f"edit_latest_{rid}", use_container_width=True):
-                        st.session_state["_editing_latest_rx"] = not st.session_state.get("_editing_latest_rx", False)
-                        st.rerun()
-                else:
-                    row_cols[0].write("—")
-                row_cols[1].write(format_ddmmyyyy(r.get("date", "")))
-                row_cols[2].write(f"#{r.get('token_no', '')}")
-                row_cols[3].write(str(r.get("patient_name", "")))
-                row_cols[4].write(f"{r.get('age', '')}/{r.get('gender', '')}")
-                row_cols[5].write(str(r.get("diagnosis", "") or "—"))
-                row_cols[6].write(_format_rx_summary_text(r.get("medicines_json", [])))
-                row_cols[7].write(str(r.get("status", "")))
-
-        if latest_rx and st.session_state.get("_editing_latest_rx", False):
-            target_rx = latest_rx
-            selected_rx_id = str(target_rx.get("entry_id", ""))
-            st.markdown("---")
-            render_letterhead_prescription_print(target_rx, auto_print=bool(st.session_state.pop("_reprint_auto", False)))
-            with st.container(border=True):
-                st.markdown(f"##### ✏️ Edit Latest Prescription — Token #{target_rx.get('token_no','')}")
-                ed_pt = st.text_input("Patient Name", value=str(target_rx.get("patient_name", "")), key=f"ed_pt_{selected_rx_id}")
-                ed_diag = st.text_area("Diagnosis", value=str(target_rx.get("diagnosis", "")), height=58, key=f"ed_diag_{selected_rx_id}")
-                ed_comp = st.text_area("Complaints", value=str(target_rx.get("complaints", "")), height=58, key=f"ed_comp_{selected_rx_id}")
-                cur_meds = list(_parse_medicines_list(target_rx.get("medicines_json", [])))
-                updated_meds = []
-                for m_i, m in enumerate(cur_meds):
-                    mc1, mc2, mc3, mc4 = st.columns([2.5, 1.1, 1.1, 0.9])
-                    nm = mc1.text_input(f"Med {m_i+1}", value=str(m.get("name", "")), key=f"ed_nm_{selected_rx_id}_{m_i}")
-                    ds = mc2.text_input(f"Dosage {m_i+1}", value=str(m.get("dosage", "")), key=f"ed_ds_{selected_rx_id}_{m_i}")
-                    fd = mc3.text_input(f"Timing {m_i+1}", value=str(m.get("food", "")), key=f"ed_fd_{selected_rx_id}_{m_i}")
-                    dy = mc4.text_input(f"Days {m_i+1}", value=str(m.get("days", "")), key=f"ed_dy_{selected_rx_id}_{m_i}")
-                    if nm.strip():
-                        updated_meds.append({"name": nm.strip(), "dosage": ds.strip(), "food": fd.strip(), "days": dy.strip()})
-                ed_adv = st.text_area("Advice", value=str(target_rx.get("advice_notes", "")), height=58, key=f"ed_adv_{selected_rx_id}")
-                ac1, ac2, ac3 = st.columns(3)
-                save_sel = ac1.button("💾 Save Changes", type="primary", key=f"save_sel_{selected_rx_id}", use_container_width=True)
-                reprint_sel = ac2.button("🖨️ Save & Reprint", key=f"reprint_sel_{selected_rx_id}", use_container_width=True)
-                del_sel = ac3.button("🗑️ Delete", key=f"del_sel_{selected_rx_id}", use_container_width=True)
-                if save_sel or reprint_sel:
-                    target_rx.update(patient_name=ed_pt.strip() or target_rx.get("patient_name", ""), diagnosis=ed_diag.strip(), complaints=ed_comp.strip(), medicines_json=updated_meds, advice_notes=ed_adv.strip(), updated_at=now_ist_str())
-                    patch_hub_rx(target_rx)
-                    post_backend_async({"action": "update_prescription", **target_rx})
-                    if reprint_sel:
-                        st.session_state["_reprint_auto"] = True
-                    st.rerun()
-                if del_sel:
-                    st.session_state["clinic_rx_list"] = [r for r in st.session_state["clinic_rx_list"] if str(r.get("entry_id", "")) != selected_rx_id]
-                    patch_hub_rx({}, delete_id=selected_rx_id)
-                    post_backend_async({"action": "delete_prescription", "entry_id": selected_rx_id})
-                    st.session_state["_editing_latest_rx"] = False
-                    st.rerun()
+    if latest_rx and st.session_state.get("_editing_latest_rx", False):
+        target_rx = latest_rx
+        selected_rx_id = str(target_rx.get("entry_id", ""))
+        st.markdown("---")
+        render_letterhead_prescription_print(target_rx, auto_print=bool(st.session_state.pop("_reprint_auto", False)))
+        with st.expander("✏️ Edit Latest Prescription", expanded=True):
+            ed_pt = st.text_input("Patient Name", value=str(target_rx.get("patient_name", "")), key=f"ed_pt_{selected_rx_id}")
+            ed_diag = st.text_area("Diagnosis", value=str(target_rx.get("diagnosis", "")), height=58, key=f"ed_diag_{selected_rx_id}")
+            ed_comp = st.text_area("Complaints", value=str(target_rx.get("complaints", "")), height=58, key=f"ed_comp_{selected_rx_id}")
+            cur_meds = list(_parse_medicines_list(target_rx.get("medicines_json", [])))
+            updated_meds = []
+            for m_i, m in enumerate(cur_meds):
+                mc1, mc2, mc3, mc4 = st.columns([2.5, 1.1, 1.1, 0.9])
+                nm = mc1.text_input(f"Med {m_i+1}", value=str(m.get("name", "")), key=f"ed_nm_{selected_rx_id}_{m_i}")
+                ds = mc2.text_input(f"Dosage {m_i+1}", value=str(m.get("dosage", "")), key=f"ed_ds_{selected_rx_id}_{m_i}")
+                fd = mc3.text_input(f"Timing {m_i+1}", value=str(m.get("food", "")), key=f"ed_fd_{selected_rx_id}_{m_i}")
+                dy = mc4.text_input(f"Days {m_i+1}", value=str(m.get("days", "")), key=f"ed_dy_{selected_rx_id}_{m_i}")
+                if nm.strip():
+                    updated_meds.append({"name": nm.strip(), "dosage": ds.strip(), "food": fd.strip(), "days": dy.strip()})
+            ed_adv = st.text_area("Advice", value=str(target_rx.get("advice_notes", "")), height=58, key=f"ed_adv_{selected_rx_id}")
+            ac1, ac2, ac3 = st.columns(3)
+            save_sel = ac1.button("💾 Save Changes", type="primary", key=f"save_sel_{selected_rx_id}", use_container_width=True)
+            reprint_sel = ac2.button("🖨️ Save & Reprint", key=f"reprint_sel_{selected_rx_id}", use_container_width=True)
+            del_sel = ac3.button("🗑️ Delete", key=f"del_sel_{selected_rx_id}", use_container_width=True)
+            if save_sel or reprint_sel:
+                target_rx.update(patient_name=ed_pt.strip() or target_rx.get("patient_name", ""), diagnosis=ed_diag.strip(), complaints=ed_comp.strip(), medicines_json=updated_meds, advice_notes=ed_adv.strip(), updated_at=now_ist_str())
+                patch_hub_rx(target_rx)
+                post_backend_async({"action": "update_prescription", **target_rx})
+                if reprint_sel:
+                    st.session_state["_reprint_auto"] = True
+                st.rerun()
+            if del_sel:
+                st.session_state["clinic_rx_list"] = [r for r in st.session_state["clinic_rx_list"] if str(r.get("entry_id", "")) != selected_rx_id]
+                patch_hub_rx({}, delete_id=selected_rx_id)
+                post_backend_async({"action": "delete_prescription", "entry_id": selected_rx_id})
+                st.session_state["_editing_latest_rx"] = False
+                st.rerun()
 
 # =============================================================================
 # SECTION 2: PHARMACY DESK
@@ -1640,7 +1271,7 @@ else:
     @st.fragment(run_every=5)
     def pharmacy_board():
         cur_epoch = int(st.session_state.get("_remote_epoch", 0))
-        data = fetch_all_data_fast(cur_epoch, max_age=4)
+        data = fetch_all_data_fast(cur_epoch)
         rows = [r for r in (data.get("prescriptions") or st.session_state.get("clinic_rx_list") or []) if normalize_iso_date(r.get("date", "")) == today_s]
         rows.sort(key=lambda r: int(float(r.get("token_no", 0) or 0)))
         waiting = [r for r in rows if r.get("status") in ("FORWARDED_TO_PHARMACY", "READY_FOR_PHARMACY")]
@@ -1667,8 +1298,10 @@ else:
             if rx:
                 st.markdown(f"#### 💊 {names.get(show, '')}")
                 render_letterhead_prescription_print(rx)
-            if rx.get("status") != "PHARMACY_PRINTED" and st.button("✅ Mark Printed & Dispensed", type="primary", use_container_width=True, key=f"ph_ok_{show}"):
-                updated_rx = {**rx, "status": "PHARMACY_PRINTED"}
-                patch_hub_rx(updated_rx)
-                post_backend_async({"action": "mark_pharmacy_printed", "entry_id": show, "staff_name": pharm_user})
-                st.rerun()
+                if rx.get("status") != "PHARMACY_PRINTED" and st.button("✅ Mark Printed & Dispensed", type="primary", use_container_width=True, key=f"ph_ok_{show}"):
+                    updated_rx = {**rx, "status": "PHARMACY_PRINTED"}
+                    patch_hub_rx(updated_rx)
+                    post_backend_async({"action": "mark_pharmacy_printed", "entry_id": show, "staff_name": pharm_user})
+                    st.rerun()
+
+    pharmacy_board()
