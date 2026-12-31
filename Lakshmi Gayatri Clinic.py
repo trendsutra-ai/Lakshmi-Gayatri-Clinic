@@ -1070,6 +1070,8 @@ if is_doctor_desk:
             out.append({"name": nm, "dosage": dos, "days": days_str, "food": str(row.get("food", "") or "").strip()})
         return out, c_days_str
 
+    print_sub = False
+    fwd_sub = False
     if print_sub or fwd_sub:
         clean_meds, c_days_str = _build_clean_meds(rx_json_raw)
         is_fwd = bool(fwd_sub)
