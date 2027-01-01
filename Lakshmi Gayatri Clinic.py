@@ -95,6 +95,7 @@ st.markdown("""
         background: transparent !important;
         height: 0.65rem !important;
         min-height: 0.65rem !important;
+        overflow: visible !important;
     }
     .stApp {
         background: linear-gradient(180deg, #e6f2f1 0%, #eef2f7 360px) !important;
@@ -143,7 +144,7 @@ st.markdown("""
     [data-testid="stMetric"] {
         background: #ffffff;
         border: 1px solid #cbd5e1;
-        border-left: 5px solid #2b6cb0;
+        border-left: 5px solid #0f766e;
         border-radius: 12px;
         padding: 8px 14px;
     }
@@ -181,16 +182,13 @@ st.markdown("""
         justify-content: space-between;
         align-items: center;
     }
-    @media print {
-        .top-banner, .vitals-strip, .preview-hdr, .stButton, [data-testid="stExpander"], [data-testid="stMetric"] {
-            display: none !important;
-        }
-        .preview-card {
-            position: static !important;
-            border: none !important;
-            box-shadow: none !important;
-            padding: 0 !important;
-        }
+    [data-testid="stStatusWidget"] {
+        position: fixed !important; top: 14px !important; left: 14px !important; right: auto !important;
+        z-index: 1000000 !important; background: #ffffff; border: 2px solid #f59e0b; border-radius: 22px;
+        padding: 4px 12px; box-shadow: 0 4px 14px rgba(15,23,42,.25); visibility: visible !important;
+    }
+    [data-testid="stForm"] div[data-testid="stHorizontalBlock"]:has([data-testid="stFormSubmitButton"]) {
+        position: absolute !important; left: -9999px !important; height: 0 !important; overflow: hidden !important;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -252,17 +250,33 @@ def _parse_api_response(resp: requests.Response) -> dict:
 
 @st.cache_resource(show_spinner=False)
 def _get_hub():
-    return {"data": None, "epoch": -1, "ts": 0.0, "in_flight": False}
+    return {"data": None, "epoch": -1, "ts": 0.0, "in_flight": False, "local": {}, "errors": []}
+
+def _apply_local(hub: dict):
+    """Keeps very recent saves visible even if an older download arrives after them."""
+    data = hub.get("data")
+    if not isinstance(data, dict):
+        return
+    rows = {str(r.get("entry_id", "")): r for r in (data.get("prescriptions") or [])}
+    for rid, (row, ts) in list(hub["local"].items()):
+        if datetime.now().timestamp() - ts > 45:
+            hub["local"].pop(rid, None)
+        elif row is None:
+            rows.pop(rid, None)
+        else:
+            rows[rid] = row
+    data["prescriptions"] = list(rows.values())
 
 def _bg_fetch_hub(url: str, epoch: int):
     hub = _get_hub()
     try:
-        resp = _get_http_session().post(url, json={"action": "get_all_data"}, timeout=8, allow_redirects=True)
+        resp = _get_http_session().post(url, json={"action": "get_all_data"}, timeout=20, allow_redirects=True)
         parsed = _parse_api_response(resp)
         if parsed.get("status") == "success":
             hub["data"] = parsed
             hub["epoch"] = epoch
             hub["ts"] = datetime.now().timestamp()
+            _apply_local(hub)
     except Exception:
         pass
     finally:
@@ -277,36 +291,46 @@ def trigger_bg_refresh(epoch: int):
     hub["in_flight"] = True
     threading.Thread(target=_bg_fetch_hub, args=(APPS_SCRIPT_URL, epoch), daemon=True).start()
 
-def fetch_all_data_fast(epoch: int) -> dict:
+def fetch_all_data_fast(epoch: int, max_age: int = 15) -> dict:
     if not APPS_SCRIPT_URL:
         return {"status": "success", "prescriptions": [], "catalog_items": DEFAULT_MEDICINES}
     hub = _get_hub()
     now_ts = datetime.now().timestamp()
     if hub["data"] is not None:
-        if hub["epoch"] != epoch or (now_ts - hub["ts"]) > 90:
+        if hub["epoch"] != epoch or (now_ts - hub["ts"]) > max_age:
             trigger_bg_refresh(epoch)
         return hub["data"]
-    trigger_bg_refresh(epoch)
+    _bg_fetch_hub(APPS_SCRIPT_URL, epoch)  # first load: wait, so tokens are correct
+    if hub["data"] is not None:
+        return hub["data"]
     return {"status": "pending", "prescriptions": [], "catalog_items": DEFAULT_MEDICINES}
 
 def post_backend_async(payload: dict):
     if not APPS_SCRIPT_URL:
         return
     def _worker():
-        try:
-            resp = _get_http_session().post(APPS_SCRIPT_URL, json=payload, timeout=12, allow_redirects=True)
-            parsed = _parse_api_response(resp)
-            if parsed.get("status") == "success" and isinstance(parsed.get("catalog_items"), list) and len(parsed["catalog_items"]) > 0:
-                hub = _get_hub()
-                if isinstance(hub.get("data"), dict):
-                    hub["data"]["catalog_items"] = parsed["catalog_items"]
-        except Exception:
-            pass
+        error = ""
+        for _attempt in range(3):  # same entry_id, so retrying never duplicates
+            try:
+                resp = _get_http_session().post(APPS_SCRIPT_URL, json=payload, timeout=25, allow_redirects=True)
+                parsed = _parse_api_response(resp)
+                if parsed.get("status") == "success":
+                    hub = _get_hub()
+                    if parsed.get("catalog_items") and isinstance(hub.get("data"), dict):
+                        hub["data"]["catalog_items"] = parsed["catalog_items"]
+                    return
+                error = str(parsed.get("message", "Unknown error"))
+            except Exception as exc:
+                error = str(exc)
+        _get_hub()["errors"].append(f"{payload.get('patient_name') or payload.get('action')}: {error[:120]}")
     threading.Thread(target=_worker, daemon=True).start()
 
 def patch_hub_rx(rx_row: dict, delete_id: str = None):
     hub = _get_hub()
     data = hub.get("data")
+    rid_local = str(delete_id or (rx_row or {}).get("entry_id", ""))
+    if rid_local:
+        hub["local"][rid_local] = (None if delete_id else dict(rx_row), datetime.now().timestamp())
     if not isinstance(data, dict):
         return
     rows = list(data.get("prescriptions") or [])
@@ -527,10 +551,15 @@ def _build_letterhead_html(rx: dict, auto_print: bool = False, show_print_btn: b
         .print-btn {{ background:#0f766e; color:#fff; border:none; padding:7px 14px; font-size:13px; font-weight:700; border-radius:8px; cursor:pointer; }}
         .sign-area {{ margin-top:34px; display:flex; justify-content:flex-end; page-break-inside:avoid; }}
         .sign-box {{ border-top:1.2px solid #000; padding-top:4px; min-width:195px; text-align:center; font-size:13px; font-weight:800; }}
-        @page {{ size: A4; margin: 65mm 10mm 30mm 10mm; }}
+        @page {{ size: A4; margin: 0; }}
+        .pg {{ width:100%; border-collapse:collapse; }}
+        .pg > thead > tr {{ border:0; }} .pg > thead > tr > td, .pg > tbody > tr > td, .pg > tfoot > tr > td {{ padding:0; }}
+        .sp-top, .sp-bot {{ height:0; }}
+        @media print {{ .sp-top {{ height:65mm; }} .sp-bot {{ height:30mm; }} html, body {{ margin:0; padding:0 !important; }} .sheet-wrap {{ padding:0 10mm !important; }} }}
         @media print {{ .no-print {{ display:none !important; }} body {{ padding:0; }} }}
     </style></head><body>
         {btn_html}
+        <table class="pg"><thead><tr><td><div class="sp-top"></div></td></tr></thead><tfoot><tr><td><div class="sp-bot"></div></td></tr></tfoot><tbody><tr><td>
         <div class="sheet-wrap">
             <div class="meta">
                 <div><strong>Patient:</strong> {p_name} &nbsp;|&nbsp; <strong>Age/Sex:</strong> {p_age} / {p_gender}</div>
@@ -549,8 +578,8 @@ def _build_letterhead_html(rx: dict, auto_print: bool = False, show_print_btn: b
                 <div class="right-adv"><div style="font-size:13px;font-weight:800;margin-bottom:4px;text-decoration:underline;color:#0f766e;">Advice</div><div style="font-size:12px;line-height:1.45;">{advice_html}</div></div>
             </div>
             <div class="sign-area"><div class="sign-box">{sign_disp}</div></div>
-        </div>
-        {"<script>(function(){ if(window.__lgPrinted) return; window.__lgPrinted=true; setTimeout(function(){ window.print(); }, 400); })();</script>" if auto_print else ""}
+        </div></td></tr></tbody></table>
+        {"<script>setTimeout(function(){ window.print(); }, 300);</script>" if auto_print else ""}
     </body></html>
     """
     components.html(slip_html, height=height, scrolling=True)
@@ -576,13 +605,19 @@ def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, si
         table {{ width:100%; border-collapse:collapse; font-size:12.5px; }}
         thead tr {{ border-bottom:1.5px solid #000; }}
         th {{ text-align:left; padding:4px 3px; font-size:11.5px; font-weight:800; }}
-        .print-btn {{ background:#0f766e; color:#fff; border:none; padding:6px 12px; font-size:12px; font-weight:700; border-radius:8px; cursor:pointer; }}
+        .actions {{ display:flex; gap:10px; margin-top:14px; }}
+        .act {{ flex:1; border:none; color:#fff; padding:12px; font-size:14px; font-weight:800; border-radius:10px; cursor:pointer; }}
+        .blue {{ background:#1d4ed8; }} .green {{ background:#15803d; }}
         .sign-area {{ margin-top:34px; display:flex; justify-content:flex-end; }}
         .sign-box {{ border-top:1.2px solid #000; padding-top:4px; min-width:195px; text-align:center; font-size:13px; font-weight:800; }}
-        @page {{ size: A4; margin: 65mm 10mm 30mm 10mm; }}
+        @page {{ size: A4; margin: 0; }}
+        .pg {{ width:100%; border-collapse:collapse; }}
+        .pg > thead > tr {{ border:0; }} .pg > thead > tr > td, .pg > tbody > tr > td, .pg > tfoot > tr > td {{ padding:0; }}
+        .sp-top, .sp-bot {{ height:0; }}
+        @media print {{ .sp-top {{ height:65mm; }} .sp-bot {{ height:30mm; }} html, body {{ margin:0; padding:0 !important; }} .sheet-wrap {{ padding:0 10mm !important; }} }}
         @media print {{ .no-print {{ display:none !important; }} }}
     </style></head><body>
-
+        <table class="pg"><thead><tr><td><div class="sp-top"></div></td></tr></thead><tfoot><tr><td><div class="sp-bot"></div></td></tr></tfoot><tbody><tr><td>
         <div class="sheet-wrap">
             <div class="meta">
                 <div><strong>Patient:</strong> <span id="lp_name">—</span> &nbsp;|&nbsp; <strong>Age/Sex:</strong> <span id="lp_age">—</span> / <span id="lp_sex">Male</span></div>
@@ -601,7 +636,39 @@ def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, si
                 <div class="right-adv"><div style="font-size:13px;font-weight:800;margin-bottom:4px;text-decoration:underline;color:#0f766e;">Advice</div><div style="font-size:12px;line-height:1.45;" id="lp_adv"></div></div>
             </div>
             <div class="sign-area"><div class="sign-box">{html.escape(sign_name)}</div></div>
+        </div></td></tr></tbody></table>
+        <div class="no-print actions">
+            <button class="act blue" onclick="doPrint()">🖨️ Print Live Preview</button>
+            <button class="act green" onclick="doForward()">💊 Forward to Pharmacy</button>
         </div>
+        <div id="lp_warn" class="no-print" style="color:#b91c1c;font-weight:700;font-size:13px;margin-top:6px;"></div>
+        <script>
+        function parentBtn(text) {{
+            return Array.from(window.parent.document.querySelectorAll('[data-testid="stForm"] button')).find(b => b.innerText.includes(text));
+        }}
+        function ready() {{
+            updateLivePreview();
+            const ok = (readParentVal("Patient Name*") || "").trim() !== "";
+            document.getElementById("lp_warn").textContent = ok ? "" : "ముందు Patient Name రాయండి.";
+            return ok;
+        }}
+        function doPrint() {{
+            if (!ready()) return;
+            window.print();
+            const b = parentBtn("Save & Print"); if (b) b.click();
+        }}
+        function doForward() {{
+            if (!ready()) return;
+            const b = parentBtn("Forward to Pharmacy"); if (b) b.click();
+        }}
+        function fitFrame() {{
+            const f = window.frameElement; if (!f) return;
+            const h = Math.ceil(document.body.getBoundingClientRect().height) + 20;
+            f.style.height = h + "px"; f.setAttribute("height", h);
+            const box = f.closest('[data-testid="stElementContainer"]'); if (box) box.style.height = "auto";
+        }}
+        setInterval(fitFrame, 400);
+        </script>
         <script>
         let latestRxPayload = {init_json};
         function esc(s) {{ return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }}
@@ -697,16 +764,10 @@ def render_live_doctor_preview(token_no: int, disp_date: str, disp_time: str, si
             if (d && d.type === "LG_RX_LIVE" && d.payload) {{
                 latestRxPayload = Object.assign({{}}, latestRxPayload, d.payload);
                 updateLivePreview();
-            }} else if (d && d.type === "LG_TRIGGER_PRINT") {{
-                updateLivePreview();
-                setTimeout(function() {{ window.print(); }}, 120);
             }}
         }});
         setInterval(updateLivePreview, 120);
         updateLivePreview();
-        if (latestRxPayload && latestRxPayload.auto_print) {{
-            setTimeout(function() {{ window.print(); }}, 350);
-        }}
         </script>
     </body></html>
     """
@@ -720,59 +781,14 @@ station_raw = str(qp.get("station", qp.get("desk", ""))).strip().lower()
 is_doctor_desk = station_raw not in ("pharmacy", "pharm", "counter")
 
 st.markdown(f"""
-<style>
-@keyframes lgSpin {{ to {{ transform: rotate(360deg); }} }}
-#lg_net_spinner {{
-    display: none;
-    align-items: center;
-    gap: 6px;
-    background: #fef3c7;
-    border: 1.5px solid #d97706;
-    padding: 5px 11px;
-    border-radius: 16px;
-    font-size: 0.78rem;
-    font-weight: 800;
-    color: #92400e;
-    white-space: nowrap;
-}}
-body.lg-busy #lg_net_spinner,
-body:has([data-testid="stStatusWidget"]) #lg_net_spinner,
-body:has([data-testid="stAppViewBlockContainer"][data-test-script-state="running"]) #lg_net_spinner {{
-    display: inline-flex;
-}}
-[data-testid="stStatusWidget"] {{ opacity: 0 !important; pointer-events: none !important; }}
-</style>
 <div class="top-banner">
     {logo_html}
     <div style="flex:1;min-width:0;">
         <div class="banner-title">{html.escape(CLINIC_NAME)}</div>
         <div class="banner-subtitle">{html.escape(CLINIC_ADDRESS)}</div>
     </div>
-    <div id="lg_net_spinner">
-        <span style="display:inline-block;width:12px;height:12px;border:2px solid #92400e;border-top-color:transparent;border-radius:50%;animation:lgSpin 0.8s linear infinite;"></span>
-        <span>Saving / Syncing...</span>
-    </div>
     <div class="station-pill">{"DOCTOR DESK" if is_doctor_desk else "PHARMACY DESK"}</div>
 </div>
-<script>
-(function(){{
-    try {{
-        const doc = window.parent.document;
-        const markBusy = () => doc.body.classList.add("lg-busy");
-        const clearBusy = () => setTimeout(() => doc.body.classList.remove("lg-busy"), 600);
-        doc.addEventListener("click", (e) => {{
-            if (e.target && e.target.closest("button")) markBusy();
-        }}, true);
-        doc.addEventListener("submit", markBusy, true);
-        const obs = new MutationObserver(() => {{
-            const running = doc.querySelector('[data-testid="stAppViewBlockContainer"][data-test-script-state="running"], [data-testid="stStatusWidget"]');
-            if (running) markBusy();
-            else clearBusy();
-        }});
-        obs.observe(doc.body, {{ attributes: true, subtree: true, attributeFilter: ["data-test-script-state"] }});
-    }} catch(e) {{}}
-}})();
-</script>
 """, unsafe_allow_html=True)
 
 epoch = int(st.session_state.get("_remote_epoch", 0))
@@ -780,7 +796,7 @@ remote_data = fetch_all_data_fast(epoch)
 if "catalog_items" not in st.session_state or len(st.session_state["catalog_items"]) < 20:
     st.session_state["catalog_items"] = _sort_meds(DEFAULT_MEDICINES)
 
-if "clinic_rx_list" not in st.session_state or st.session_state.get("_rx_epoch") != epoch:
+if True:  # always show the newest downloaded data
     if remote_data.get("status") == "success":
         st.session_state["clinic_rx_list"] = list(remote_data.get("prescriptions", []) or [])
         remote_items = remote_data.get("catalog_items")
@@ -789,6 +805,9 @@ if "clinic_rx_list" not in st.session_state or st.session_state.get("_rx_epoch")
         st.session_state["_rx_epoch"] = epoch
     elif "clinic_rx_list" not in st.session_state:
         st.session_state["clinic_rx_list"] = []
+
+for _err in _get_hub()["errors"][-3:]:
+    st.error(f"Google Sheet లో సేవ్ కాలేదు — {_err}")
 
 rx_list = st.session_state["clinic_rx_list"]
 today_s = today_ist().strftime("%Y-%m-%d")
@@ -831,10 +850,11 @@ if is_doctor_desk:
     render_medicine_manager()
 
     if st.session_state.get("_doc_msg"):
-        st.success(st.session_state.pop("_doc_msg"))
+        st.toast(st.session_state.pop("_doc_msg"))
 
     fver = int(st.session_state.get("_doc_fver", 0))
     rx_key = f"doc_rx_v{fver}"
+    draft = st.session_state.get("_draft")  # prescription on screen that is already saved
     default_lines = [
         {"name": "", "dosage": "", "food": "", "ml": "", "custom_days": ""},
         {"name": "", "dosage": "", "food": "", "ml": "", "custom_days": ""},
@@ -842,10 +862,44 @@ if is_doctor_desk:
         {"name": "", "dosage": "", "food": "", "ml": "", "custom_days": ""},
     ]
 
-    col_entry, col_preview = st.columns([1.15, 1.0], gap="medium")
+    days0 = 5
+    if draft:
+        saved_meds = _parse_medicines_list(draft.get("medicines_json", []))
+        days0 = int("".join(c for c in str(draft.get("common_days", "")) if c.isdigit()) or 5)
+        if saved_meds and st.session_state.get("_load_draft"):
+            lines = []
+            for m in saved_meds:
+                dose = str(m.get("dosage", "") or "")
+                ml, _, rest = dose.partition(" · ")
+                if not rest and dose.endswith(" ml"):
+                    ml, rest = dose, ""
+                elif not rest:
+                    ml, rest = "", dose
+                md = str(m.get("days", "") or "")
+                custom = "" if md == draft.get("common_days") else "".join(c for c in md if c.isdigit())
+                lines.append({"name": m.get("name", ""), "dosage": rest, "food": m.get("food", ""), "ml": ml, "custom_days": custom})
+            st.session_state["_draft_lines"] = lines
+        default_lines = st.session_state.get("_draft_lines", default_lines)
+        if st.session_state.pop("_load_draft", False):
+            for wid, field in (("d_pt", "patient_name"), ("d_age", "age"), ("d_sex", "gender"), ("d_bp", "bp"),
+                               ("d_tmp", "temp"), ("d_pls", "pulse_spo2"), ("d_rbs", "rbs"), ("d_diag", "diagnosis"),
+                               ("d_comp", "complaints"), ("d_adv", "advice_notes")):
+                val = str(draft.get(field, "") or "")
+                if wid == "d_sex" and val not in ("Male", "Female", "Other"):
+                    val = "Male"
+                st.session_state[f"{wid}_{rx_key}"] = val
+        d1, d2 = st.columns([4, 1])
+        d1.info(f"✏️ Token #{draft.get('token_no')} — {draft.get('patient_name')} స్క్రీన్ మీద ఉంది. మార్పులు చేసి మళ్ళీ Print / Forward చేయవచ్చు.")
+        if d2.button("➕ New Patient", use_container_width=True, key="new_pt"):
+            st.session_state.pop("_draft", None)
+            st.session_state.pop("_draft_lines", None)
+            st.session_state["_doc_fver"] = fver + 1
+            st.rerun()
+
+    col_entry, col_preview = st.columns([1.0, 1.0], gap="medium")
 
     with col_entry:
-        if True:
+        with st.form(f"doc_form_{rx_key}", clear_on_submit=False):
             st.markdown('<div class="vitals-strip">', unsafe_allow_html=True)
             p1, p2, p3, p4 = st.columns([2.2, 0.9, 1.0, 1.5])
             pt_name = p1.text_input("Patient Name*", placeholder="Patient full name", key=f"d_pt_{rx_key}")
@@ -864,7 +918,7 @@ if is_doctor_desk:
             pt_diag = dc1.text_area("Diagnosis", height=54, placeholder="Diagnosis...", key=f"d_diag_{rx_key}")
             pt_comp = dc2.text_area("Complaints", height=54, placeholder="Symptoms...", key=f"d_comp_{rx_key}")
 
-            init_payload = json.dumps({"days": 5, "lines": default_lines})
+            init_payload = json.dumps({"days": days0, "lines": default_lines})
             rx_json_raw = st.text_input("RX_DATA_SYNC", value=init_payload, key=f"rx_sync_{rx_key}", label_visibility="collapsed")
             st.markdown("""<style>div[data-testid="stTextInput"]:has(input[aria-label="RX_DATA_SYNC"]){position:absolute!important;left:-9999px!important;opacity:0!important;}</style>""", unsafe_allow_html=True)
             safe_b64 = base64.b64encode(init_payload.encode("utf-8")).decode("utf-8")
@@ -909,7 +963,7 @@ if is_doctor_desk:
                         <div id="timingRadios" style="display:inline-flex;flex-wrap:wrap;gap:3px;"></div>
                     </div>
                 </div>
-                <div id="linesWrap" style="max-height:210px;overflow-y:auto;padding:2px 4px 2px 0;"></div>
+                <div id="linesWrap"></div>
                 <button type="button" class="add-btn" onclick="addLine()">+ Add Line</button>
                 <script>
                 const DOSAGE_OPTS = ["1-1-1","1-0-1","1-0-0","0-0-1","0-1-0","STAT"];
@@ -944,7 +998,6 @@ if is_doctor_desk:
                 }}
                 function syncParent(){{
                     const payload = Object.assign({{}}, state, readFields());
-                    try{{ window.parent.__LG_LATEST_RX_STATE = JSON.stringify(state); }}catch(e){{}}
                     try{{ window.parent.postMessage({{type:"LG_RX_LIVE", payload:payload}}, "*"); }}catch(e){{}}
                     try{{
                         const inp = window.parent.document.querySelector('input[aria-label="RX_DATA_SYNC"]');
@@ -993,63 +1046,33 @@ if is_doctor_desk:
                 }}
                 function renderLines(){{
                     const wrap = document.getElementById("linesWrap"); wrap.innerHTML = "";
-                    if (!state.lines.length) state.lines.push({{name:"",dosage:"",food:"",ml:"",custom_days:""}});
                     state.lines.forEach((line, idx) => {{
                         const row = document.createElement("div");
                         row.className = "rx-line-row" + (idx===activeIdx?" active-line":"");
-                        row.style.cssText = "padding:7px 8px;margin-bottom:6px;gap:8px;";
                         row.onclick = () => {{ if(activeIdx !== idx) setActiveRow(idx); }};
-                        const num = document.createElement("span"); num.textContent = (idx+1)+"."; num.style.cssText="font-weight:800;color:#1e3a4c;width:22px;";
+                        const num = document.createElement("span"); num.textContent = (idx+1)+"."; num.style.cssText="font-weight:800;color:#0f766e;width:18px;";
                         const inp = document.createElement("input"); inp.className="med-inp"; inp.placeholder="Medicine / Inj Name..."; inp.value=line.name||"";
-                        inp.style.cssText = "padding:4px 6px;font-size:13px;";
                         inp.onfocus = () => {{ if(activeIdx !== idx) setActiveRow(idx); }};
                         inp.oninput = (e) => {{ state.lines[idx].name = e.target.value; syncParent(); }};
-                        inp.onkeydown = (e) => {{
-                            if (e.key === "Tab" && !e.shiftKey) {{
-                                e.preventDefault();
-                                let nextIdx = idx + 1;
-                                if (nextIdx >= state.lines.length) {{
-                                    state.lines.push({{name:"",dosage:"",food:"",ml:"",custom_days:""}});
-                                }}
-                                activeIdx = nextIdx;
-                                renderAll();
-                                syncParent();
-                                setTimeout(() => {{
-                                    const allInps = document.querySelectorAll(".med-inp");
-                                    if (allInps[nextIdx]) {{ allInps[nextIdx].focus(); allInps[nextIdx].scrollIntoView({{block:"nearest"}}); }}
-                                }}, 25);
-                            }}
-                        }};
-                        const dBadge = document.createElement("span"); dBadge.className="badge"; dBadge.style.cssText="padding:3px 8px;"; dBadge.textContent=[line.ml,line.dosage].filter(Boolean).join("·")||"Dose";
-                        const tBadge = document.createElement("span"); tBadge.className="badge"; tBadge.style.cssText="padding:3px 8px;"; tBadge.textContent=line.food||"Time";
-                        const cDays = document.createElement("input"); cDays.className="days-inp"; cDays.style.cssText="width:52px;padding:3px 4px;"; cDays.placeholder=(state.days||5)+"d"; cDays.value=line.custom_days||""; cDays.tabIndex=-1;
+                        const dBadge = document.createElement("span"); dBadge.className="badge"; dBadge.textContent=[line.ml,line.dosage].filter(Boolean).join("·")||"Dose";
+                        const tBadge = document.createElement("span"); tBadge.className="badge"; tBadge.textContent=line.food||"Time";
+                        const cDays = document.createElement("input"); cDays.className="days-inp"; cDays.placeholder=(state.days||5)+"d"; cDays.value=line.custom_days||"";
                         cDays.oninput = (e) => {{ state.lines[idx].custom_days = e.target.value; syncParent(); }};
-                        const delBtn = document.createElement("button");
-                        delBtn.type = "button";
-                        delBtn.textContent = "✕";
-                        delBtn.title = "Remove line";
-                        delBtn.style.cssText = "border:none;background:#fee2e2;color:#991b1b;font-weight:800;border-radius:6px;padding:2px 7px;cursor:pointer;";
-                        delBtn.onclick = (ev) => {{
-                            ev.stopPropagation();
-                            state.lines.splice(idx, 1);
-                            if (!state.lines.length) state.lines.push({{name:"",dosage:"",food:"",ml:"",custom_days:""}});
-                            activeIdx = Math.min(activeIdx, state.lines.length - 1);
-                            renderAll();
-                            syncParent();
+                        row.append(num, inp, dBadge, tBadge, cDays);
+                        const move = (e) => {{
+                            if(e.key !== "Tab") return;
+                            e.preventDefault();
+                            const t = e.shiftKey ? idx - 1 : idx + 1;
+                            if(t < 0) return;
+                            if(t >= state.lines.length) addLine(); else setActiveRow(t);
+                            document.querySelectorAll(".med-inp")[t].focus();
                         }};
-                        row.append(num, inp, dBadge, tBadge, cDays, delBtn);
+                        inp.onkeydown = move; cDays.onkeydown = move;
                         wrap.appendChild(row);
                     }});
                 }}
                 function renderAll(){{ renderRadios(); renderLines(); }}
-                function addLine(){{
-                    state.lines.push({{name:"",dosage:"",food:"",ml:"",custom_days:""}});
-                    activeIdx = state.lines.length - 1;
-                    renderAll();
-                    syncParent();
-                    const wrap = document.getElementById("linesWrap");
-                    if (wrap) wrap.scrollTop = wrap.scrollHeight;
-                }}
+                function addLine(){{ state.lines.push({{name:"",dosage:"",food:"",ml:"",custom_days:""}}); activeIdx=state.lines.length-1; renderAll(); syncParent(); }}
                 document.getElementById("commonDays").oninput = (e) => {{ const v = parseInt(e.target.value,10); state.days = (!isNaN(v)&&v>0)?v:5; syncParent(); }};
                 const sInp = document.getElementById("medSearch"), drop = document.getElementById("medDrop");
                 function showMatches(qStr){{
@@ -1076,13 +1099,22 @@ if is_doctor_desk:
                 sInp.oninput = (e) => showMatches(e.target.value);
                 sInp.onblur = () => setTimeout(() => drop.style.display="none", 160);
                 setInterval(syncParent, 250);
+                function fitPad(){{
+                    const f = window.frameElement; if(!f) return;
+                    const h = Math.max(Math.ceil(document.body.getBoundingClientRect().height) + 12, drop.style.display === "block" ? 265 : 0);
+                    f.style.height = h + "px"; f.setAttribute("height", h);
+                    const box = f.closest('[data-testid="stElementContainer"]'); if(box) box.style.height = "auto";
+                }}
+                setInterval(fitPad, 200);
                 renderAll();
                 </script>
             </body></html>
-            """, height=355, scrolling=False)
+            """, height=265, scrolling=False)
 
             advice_notes = st.text_area("Advice", height=54, placeholder="• CBC, RBS • Review after 5 days", key=f"d_adv_{rx_key}")
-
+            b_print, b_fwd = st.columns(2)
+            print_sub = b_print.form_submit_button("🖨️ Save & Print", use_container_width=True)
+            fwd_sub = b_fwd.form_submit_button("💊 Forward to Pharmacy", type="primary", use_container_width=True)
 
     def _build_clean_meds(raw_json):
         try:
@@ -1105,14 +1137,14 @@ if is_doctor_desk:
             out.append({"name": nm, "dosage": dos, "days": days_str, "food": str(row.get("food", "") or "").strip()})
         return out, c_days_str
 
-    print_sub = False
-    fwd_sub = False
-    if print_sub or fwd_sub:
+    if (print_sub or fwd_sub) and not pt_name.strip():
+        st.warning("Patient Name రాయండి.")
+    elif print_sub or fwd_sub:
         clean_meds, c_days_str = _build_clean_meds(rx_json_raw)
         is_fwd = bool(fwd_sub)
         new_rx = {
-            "entry_id": f"RX-{today_s.replace('-', '')}-{next_tok}",
-            "token_no": next_tok,
+            "entry_id": draft["entry_id"] if draft else f"RX-{today_s.replace('-', '')}-{datetime.now(IST).strftime('%H%M%S')}-{next_tok}",
+            "token_no": draft["token_no"] if draft else next_tok,
             "date": today_s,
             "patient_name": pt_name.strip() or f"Patient #{next_tok}",
             "age": pt_age.strip(),
@@ -1127,26 +1159,30 @@ if is_doctor_desk:
             "common_days": c_days_str,
             "medicines_json": clean_meds,
             "advice_notes": advice_notes.strip(),
-            "status": "FORWARDED_TO_PHARMACY" if is_fwd else "PRINTED",
-            "created_at": now_ist_str(),
+            "status": "FORWARDED_TO_PHARMACY" if is_fwd else ((draft or {}).get("status") or "PRINTED"),
+            "created_at": (draft or {}).get("created_at") or now_ist_str(),
             "updated_at": now_ist_str(),
         }
-        st.session_state["clinic_rx_list"] = rx_list + [new_rx]
+        st.session_state["clinic_rx_list"] = [r for r in rx_list if str(r.get("entry_id")) != new_rx["entry_id"]] + [new_rx]
         patch_hub_rx(new_rx)
-        st.session_state["_doc_fver"] = fver + 1
         if is_fwd:
-            st.session_state.pop("doc_print_preview", None)
-            st.session_state["_doc_msg"] = f"✅ Token #{next_tok} ({new_rx['patient_name']}) forwarded to Pharmacy Desk!"
+            st.session_state.pop("_draft", None)
+            st.session_state.pop("_draft_lines", None)
+            st.session_state["_doc_fver"] = fver + 1
+            st.session_state["_doc_msg"] = f"✅ Token #{new_rx['token_no']} ({new_rx['patient_name']}) forwarded to Pharmacy Desk!"
         else:
-            st.session_state.pop("doc_print_preview", None)
-            st.session_state["_auto_trigger_print"] = True
-            st.session_state["_doc_msg"] = f"🖨️ Token #{next_tok} ({new_rx['patient_name']}) saved & print triggered!"
+            # keep the form as it is, so it can also be forwarded or changed
+            st.session_state["_draft"] = new_rx
+            try:
+                st.session_state["_draft_lines"] = json.loads(rx_json_raw)["lines"]
+            except Exception:
+                pass
+            st.session_state["_doc_msg"] = f"🖨️ Token #{new_rx['token_no']} ({new_rx['patient_name']}) saved!"
         post_backend_async({"action": "doctor_forward_pharmacy" if is_fwd else "save_prescription", **new_rx})
         st.rerun()
 
     with col_preview:
         st.markdown('<div class="preview-card"><div class="preview-hdr"><span>📄 Live Letterhead Preview</span><span>A4</span></div>', unsafe_allow_html=True)
-        auto_print_now = bool(st.session_state.pop("_trigger_live_print", False))
         live_seed = {
             "days": 5,
             "lines": [],
@@ -1160,162 +1196,70 @@ if is_doctor_desk:
             "diagnosis": st.session_state.get(f"d_diag_{rx_key}", ""),
             "complaints": st.session_state.get(f"d_comp_{rx_key}", ""),
             "advice_notes": st.session_state.get(f"d_adv_{rx_key}", ""),
-            "auto_print": auto_print_now,
         }
-        try:
-            _sync_obj = json.loads(str(st.session_state.get(f"rx_sync_{rx_key}", "{}") or "{}"))
-            if isinstance(_sync_obj, dict):
-                live_seed["days"] = _sync_obj.get("days", 5)
-                live_seed["lines"] = _sync_obj.get("lines", [])
-        except Exception:
-            pass
         render_live_doctor_preview(
-            token_no=next_tok,
+            token_no=draft["token_no"] if draft else next_tok,
             disp_date=today_ist().strftime("%d-%m-%Y"),
             disp_time=datetime.now(IST).strftime("%I:%M %p"),
             sign_name=DOCTOR_SIGN_NAME,
             initial_rx=live_seed,
         )
-        st.markdown('<div style="margin-top:8px;"></div>', unsafe_allow_html=True)
-        b_col1, b_col2 = st.columns(2)
-        btn_print_only = b_col1.button("🖨️ Print", key=f"print_only_{rx_key}", use_container_width=True)
-        btn_fwd_pharm = b_col2.button("💊 Forward to Pharmacy", type="primary", key=f"fwd_pharm_{rx_key}", use_container_width=True)
         st.markdown('</div>', unsafe_allow_html=True)
 
-        if btn_print_only:
-            st.session_state["_trigger_live_print"] = True
-            st.rerun()
-
-        if btn_fwd_pharm:
-            clean_meds, c_days_str = _build_clean_meds(st.session_state.get(f"rx_sync_{rx_key}", "{}"))
-            pt_val = str(st.session_state.get(f"d_pt_{rx_key}", "") or "").strip() or f"Patient #{next_tok}"
-            new_rx = {
-                "entry_id": f"RX-{today_s.replace('-', '')}-{next_tok}",
-                "token_no": next_tok,
-                "date": today_s,
-                "patient_name": pt_val,
-                "age": str(st.session_state.get(f"d_age_{rx_key}", "") or "").strip(),
-                "gender": str(st.session_state.get(f"d_sex_{rx_key}", "Male") or "Male"),
-                "doctor_name": str(st.session_state.get(f"d_doc_{rx_key}", DOCTOR_NAME) or DOCTOR_NAME),
-                "bp": str(st.session_state.get(f"d_bp_{rx_key}", "") or "").strip(),
-                "temp": str(st.session_state.get(f"d_tmp_{rx_key}", "") or "").strip(),
-                "pulse_spo2": str(st.session_state.get(f"d_pls_{rx_key}", "") or "").strip(),
-                "rbs": str(st.session_state.get(f"d_rbs_{rx_key}", "") or "").strip(),
-                "diagnosis": str(st.session_state.get(f"d_diag_{rx_key}", "") or "").strip(),
-                "complaints": str(st.session_state.get(f"d_comp_{rx_key}", "") or "").strip(),
-                "common_days": c_days_str,
-                "medicines_json": clean_meds,
-                "advice_notes": str(st.session_state.get(f"d_adv_{rx_key}", "") or "").strip(),
-                "status": "FORWARDED_TO_PHARMACY",
-                "created_at": now_ist_str(),
-                "updated_at": now_ist_str(),
-            }
-            st.session_state["clinic_rx_list"] = st.session_state["clinic_rx_list"] + [new_rx]
-            patch_hub_rx(new_rx)
+    # History (saved for 1 month)
+    today_rows = [r for r in st.session_state["clinic_rx_list"] if normalize_iso_date(r.get("date", "")) == today_s]
+    if today_rows:
+        latest = max(today_rows, key=lambda r: int(float(r.get("token_no", 0) or 0)))
+        if st.button(f"✏️ Edit latest prescription — #{latest.get('token_no')} {latest.get('patient_name')}", key="edit_latest"):
+            st.session_state["_draft"] = dict(latest)
+            st.session_state["_load_draft"] = True
             st.session_state["_doc_fver"] = fver + 1
-            st.session_state["_doc_msg"] = f"✅ Token #{next_tok} ({pt_val}) forwarded to Pharmacy Desk!"
-            post_backend_async({"action": "doctor_forward_pharmacy", **new_rx})
             st.rerun()
 
-    # Today's Prescription History ONLY (closed by default; old history is in Google Sheets)
-    today_rx = [r for r in st.session_state["clinic_rx_list"] if normalize_iso_date(r.get("date", "")) == today_s]
-    today_rx.sort(key=lambda r: int(float(r.get("token_no", 0) or 0)))
-    latest_rx = today_rx[-1] if today_rx else None
+    with st.expander("📋 Prescription History", expanded=False):
+        cutoff_30 = today_ist() - timedelta(days=30)
+        day = st.date_input("Date", value=today_ist(), min_value=cutoff_30, max_value=today_ist(), format="DD/MM/YYYY", key="hist_day")
+        day_rx = [r for r in st.session_state["clinic_rx_list"] if normalize_iso_date(r.get("date", "")) == day.strftime("%Y-%m-%d")]
+        st.caption(f"{len(day_rx)} prescriptions")
+        search_pt = st.text_input("Search patient", placeholder="Type patient name...", key="doc_hist_search").strip().lower()
+        filtered_rx = list(reversed([r for r in day_rx if not search_pt or search_pt in str(r.get("patient_name", "")).lower()]))
 
-    with st.expander(f"📋 Today's Prescription History ({len(today_rx)})", expanded=False):
-        top_bar1, top_bar2, top_bar3 = st.columns([2.2, 1.0, 1.2])
-        search_pt = top_bar1.text_input("Search patient", placeholder="Type patient name...", key="doc_hist_search", label_visibility="collapsed").strip().lower()
-        sel_all = top_bar2.checkbox("Select All", key="hist_select_all")
-        filtered_rx = list(reversed([r for r in today_rx if not search_pt or search_pt in str(r.get("patient_name", "")).lower()]))
-        checked_ids = []
+        selected_rx_id = None
         if filtered_rx:
+            hdr_cols = st.columns([0.55, 1.05, 0.75, 1.7, 1.0, 1.3, 2.5, 1.15])
+            for hc, htxt in zip(hdr_cols, ["Select", "Date", "Token", "Patient", "Age/Sex", "Diagnosis", "Medicines", "Status"]):
+                hc.markdown(f"**{htxt}**")
+
+            checked_ids = []
             for idx, r in enumerate(filtered_rx):
                 rid = str(r.get("entry_id", f"row_{idx}"))
-                is_latest = bool(latest_rx and str(latest_rx.get("entry_id", "")) == rid)
-                c_chk, c_act, c_tok, c_pt, c_sex, c_diag, c_med, c_st = st.columns([0.45, 0.75, 0.65, 1.7, 0.9, 1.2, 2.3, 1.25])
-                is_chk = c_chk.checkbox("", value=sel_all, key=f"hist_del_chk_{rid}_{idx}", label_visibility="collapsed")
-                if is_chk:
+                row_cols = st.columns([0.55, 1.05, 0.75, 1.7, 1.0, 1.3, 2.5, 1.15])
+                if row_cols[0].checkbox("", key=f"hist_chk_{rid}_{idx}", label_visibility="collapsed"):
                     checked_ids.append(rid)
-                if is_latest:
-                    if c_act.button("✏️", key=f"edit_latest_{rid}", help="Edit latest prescription"):
-                        st.session_state["_editing_latest_rx"] = not st.session_state.get("_editing_latest_rx", False)
-                        st.rerun()
-                else:
-                    c_act.write("—")
-                c_tok.markdown(f"**#{r.get('token_no', '')}**")
-                c_pt.write(str(r.get("patient_name", "")))
-                c_sex.write(f"{r.get('age', '') or '-'}/{r.get('gender', '')}")
-                c_diag.write(str(r.get("diagnosis", "") or "—"))
-                c_med.write(_format_rx_summary_text(r.get("medicines_json", [])))
-                st_lbl = "Pharmacy" if "PHARMACY" in str(r.get("status", "")) else str(r.get("status", ""))
-                c_st.write(st_lbl)
-            if top_bar3.button(f"🗑️ Delete ({len(checked_ids)})", disabled=len(checked_ids) == 0, key="btn_del_checked", use_container_width=True):
-                chk_set = set(checked_ids)
-                st.session_state["clinic_rx_list"] = [r for r in st.session_state["clinic_rx_list"] if str(r.get("entry_id", "")) not in chk_set]
-                for did in checked_ids:
-                    patch_hub_rx({}, delete_id=did)
-                    post_backend_async({"action": "delete_prescription", "entry_id": did})
-                st.session_state["_editing_latest_rx"] = False
-                st.session_state["_doc_msg"] = f"🗑️ Deleted {len(checked_ids)} prescription(s)."
-                st.rerun()
-        else:
-            st.info("No prescriptions for today.")
+                row_cols[1].write(format_ddmmyyyy(r.get("date", "")))
+                row_cols[2].write(f"#{r.get('token_no', '')}")
+                row_cols[3].write(str(r.get("patient_name", "")))
+                row_cols[4].write(f"{r.get('age', '')}/{r.get('gender', '')}")
+                row_cols[5].write(str(r.get("diagnosis", "") or "—"))
+                row_cols[6].write(_format_rx_summary_text(r.get("medicines_json", [])))
+                row_cols[7].write(str(r.get("status", "")))
 
-    if latest_rx and st.session_state.get("_editing_latest_rx", False):
-        target_rx = latest_rx
-        selected_rx_id = str(target_rx.get("entry_id", ""))
-        st.markdown("---")
-        render_letterhead_prescription_print(target_rx, auto_print=bool(st.session_state.pop("_reprint_auto", False)))
-        with st.expander("✏️ Edit Latest Prescription", expanded=True):
-            ed_pt = st.text_input("Patient Name", value=str(target_rx.get("patient_name", "")), key=f"ed_pt_{selected_rx_id}")
-            ed_diag = st.text_area("Diagnosis", value=str(target_rx.get("diagnosis", "")), height=58, key=f"ed_diag_{selected_rx_id}")
-            ed_comp = st.text_area("Complaints", value=str(target_rx.get("complaints", "")), height=58, key=f"ed_comp_{selected_rx_id}")
-            extra_rows_key = f"_ed_extra_rows_{selected_rx_id}"
-            extra_rows = int(st.session_state.get(extra_rows_key, 0))
-            cur_meds = list(_parse_medicines_list(target_rx.get("medicines_json", [])))
-            for _ in range(extra_rows):
-                cur_meds.append({"name": "", "dosage": "1-0-1", "food": "After Food", "days": "5 Days"})
-            med_catalog = get_medicine_list()
-            updated_meds = []
-            for m_i, m in enumerate(cur_meds):
-                mc1, mc2, mc3, mc4 = st.columns([2.5, 1.1, 1.1, 0.9])
-                existing_nm = str(m.get("name", "")).strip()
-                pick_opts = ["(Type / Custom)"] + med_catalog
-                pick_val = mc1.selectbox(
-                    f"Quick Pick {m_i+1}",
-                    pick_opts,
-                    index=pick_opts.index(existing_nm) if existing_nm in pick_opts else 0,
-                    key=f"ed_pick_{selected_rx_id}_{m_i}",
-                )
-                default_nm = existing_nm if existing_nm else ("" if pick_val == "(Type / Custom)" else pick_val)
-                nm = mc1.text_input(f"Med {m_i+1}", value=default_nm, placeholder="Medicine name...", key=f"ed_nm_{selected_rx_id}_{m_i}")
-                ds = mc2.text_input(f"Dosage {m_i+1}", value=str(m.get("dosage", "")), key=f"ed_ds_{selected_rx_id}_{m_i}")
-                fd = mc3.text_input(f"Timing {m_i+1}", value=str(m.get("food", "")), key=f"ed_fd_{selected_rx_id}_{m_i}")
-                dy = mc4.text_input(f"Days {m_i+1}", value=str(m.get("days", "")), key=f"ed_dy_{selected_rx_id}_{m_i}")
-                if nm.strip():
-                    updated_meds.append({"name": nm.strip(), "dosage": ds.strip(), "food": fd.strip(), "days": dy.strip()})
-            if st.button("➕ Add Medicine Row", key=f"ed_add_row_{selected_rx_id}"):
-                st.session_state[extra_rows_key] = extra_rows + 1
-                st.rerun()
-            ed_adv = st.text_area("Advice", value=str(target_rx.get("advice_notes", "")), height=58, key=f"ed_adv_{selected_rx_id}")
-            ac1, ac2, ac3 = st.columns(3)
-            save_sel = ac1.button("💾 Save Changes", type="primary", key=f"save_sel_{selected_rx_id}", use_container_width=True)
-            reprint_sel = ac2.button("🖨️ Save & Reprint", key=f"reprint_sel_{selected_rx_id}", use_container_width=True)
-            del_sel = ac3.button("🗑️ Delete", key=f"del_sel_{selected_rx_id}", use_container_width=True)
-            if save_sel or reprint_sel:
-                target_rx.update(patient_name=ed_pt.strip() or target_rx.get("patient_name", ""), diagnosis=ed_diag.strip(), complaints=ed_comp.strip(), medicines_json=updated_meds, advice_notes=ed_adv.strip(), updated_at=now_ist_str())
-                patch_hub_rx(target_rx)
-                post_backend_async({"action": "update_prescription", **target_rx})
-                if reprint_sel:
-                    st.session_state["_reprint_auto"] = True
-                st.rerun()
-            if del_sel:
-                st.session_state["clinic_rx_list"] = [r for r in st.session_state["clinic_rx_list"] if str(r.get("entry_id", "")) != selected_rx_id]
-                patch_hub_rx({}, delete_id=selected_rx_id)
-                post_backend_async({"action": "delete_prescription", "entry_id": selected_rx_id})
-                st.session_state["_editing_latest_rx"] = False
-                st.session_state.pop(f"_ed_extra_rows_{selected_rx_id}", None)
-                st.rerun()
+            if checked_ids:
+                selected_rx_id = checked_ids[-1]
+
+        if selected_rx_id:
+            target_rx = next((r for r in st.session_state["clinic_rx_list"] if str(r.get("entry_id", "")) == selected_rx_id), None)
+            if target_rx:
+                st.markdown("---")
+                render_letterhead_prescription_print(target_rx)
+                if normalize_iso_date(target_rx.get("date", "")) == today_s and st.button("🗑️ Delete this prescription", key=f"del_sel_{selected_rx_id}"):
+                    st.session_state["clinic_rx_list"] = [r for r in st.session_state["clinic_rx_list"] if str(r.get("entry_id", "")) != selected_rx_id]
+                    patch_hub_rx({}, delete_id=selected_rx_id)
+                    post_backend_async({"action": "delete_prescription", "entry_id": selected_rx_id})
+                    if (st.session_state.get("_draft") or {}).get("entry_id") == selected_rx_id:
+                        st.session_state.pop("_draft", None)
+                        st.session_state["_doc_fver"] = fver + 1
+                    st.rerun()
 
 # =============================================================================
 # SECTION 2: PHARMACY DESK
@@ -1354,7 +1298,7 @@ else:
     @st.fragment(run_every=5)
     def pharmacy_board():
         cur_epoch = int(st.session_state.get("_remote_epoch", 0))
-        data = fetch_all_data_fast(cur_epoch)
+        data = fetch_all_data_fast(cur_epoch, max_age=4)
         rows = [r for r in (data.get("prescriptions") or st.session_state.get("clinic_rx_list") or []) if normalize_iso_date(r.get("date", "")) == today_s]
         rows.sort(key=lambda r: int(float(r.get("token_no", 0) or 0)))
         waiting = [r for r in rows if r.get("status") in ("FORWARDED_TO_PHARMACY", "READY_FOR_PHARMACY")]
