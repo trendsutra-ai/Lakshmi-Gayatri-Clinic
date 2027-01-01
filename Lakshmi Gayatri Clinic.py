@@ -888,13 +888,6 @@ if is_doctor_desk:
                 if wid == "d_sex" and val not in ("Male", "Female", "Other"):
                     val = "Male"
                 st.session_state[f"{wid}_{rx_key}"] = val
-        d1, d2 = st.columns([4, 1])
-        d1.info(f"✏️ Token #{draft.get('token_no')} — {draft.get('patient_name')} స్క్రీన్ మీద ఉంది. మార్పులు చేసి మళ్ళీ Print / Forward చేయవచ్చు.")
-        if d2.button("➕ New Patient", use_container_width=True, key="new_pt"):
-            st.session_state.pop("_draft", None)
-            st.session_state.pop("_draft_lines", None)
-            st.session_state["_doc_fver"] = fver + 1
-            st.rerun()
 
     col_entry, col_preview = st.columns([1.0, 1.0], gap="medium")
 
@@ -925,7 +918,7 @@ if is_doctor_desk:
             med_catalog_json = json.dumps(get_medicine_list()).replace("</", "<\\/")
 
             components.html(f"""
-            <!DOCTYPE html><html><head><meta charset="utf-8"><style>
+            <!DOCTYPE html><!-- {rx_key} --><html><head><meta charset="utf-8"><style>
                 *{{box-sizing:border-box;font-family:Arial,sans-serif;}}
                 body{{margin:0;padding:2px;background:transparent;color:#0f172a;}}
                 .rx-top-bar{{background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:7px 9px;margin-bottom:6px;}}
@@ -1165,18 +1158,12 @@ if is_doctor_desk:
         }
         st.session_state["clinic_rx_list"] = [r for r in rx_list if str(r.get("entry_id")) != new_rx["entry_id"]] + [new_rx]
         patch_hub_rx(new_rx)
+        st.session_state.pop("_draft", None)
+        st.session_state.pop("_draft_lines", None)
+        st.session_state["_doc_fver"] = fver + 1
         if is_fwd:
-            st.session_state.pop("_draft", None)
-            st.session_state.pop("_draft_lines", None)
-            st.session_state["_doc_fver"] = fver + 1
             st.session_state["_doc_msg"] = f"✅ Token #{new_rx['token_no']} ({new_rx['patient_name']}) forwarded to Pharmacy Desk!"
         else:
-            # keep the form as it is, so it can also be forwarded or changed
-            st.session_state["_draft"] = new_rx
-            try:
-                st.session_state["_draft_lines"] = json.loads(rx_json_raw)["lines"]
-            except Exception:
-                pass
             st.session_state["_doc_msg"] = f"🖨️ Token #{new_rx['token_no']} ({new_rx['patient_name']}) saved!"
         post_backend_async({"action": "doctor_forward_pharmacy" if is_fwd else "save_prescription", **new_rx})
         st.rerun()
